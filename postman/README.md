@@ -28,25 +28,15 @@
 
 ---
 
-## Response Format
+## Error Format
 
-Every JSON endpoint uses one consistent response envelope:
+Success responses return top-level payloads directly (e.g. `{ message, token, user }`, `{ message, user }`, `{ message, count, users }`).
 
-**Success (`200` / `201`):**
-```json
-{
-  "success": true,
-  "message": "Profile retrieved successfully",
-  "data": { ... },
-  "error": null
-}
-```
-
-**Error (`400`, `401`, `403`, `404`, `409`, `422`, `500`):**
+Error responses (`400`, `401`, `403`, `404`, `409`, `422`, `500`) use a consistent structure:
 ```json
 {
   "success": false,
-  "data": null,
+  "message": "Email already registered.",
   "error": {
     "code": "EMAIL_ALREADY_REGISTERED",
     "message": "Email already registered.",
@@ -56,8 +46,8 @@ Every JSON endpoint uses one consistent response envelope:
   }
 }
 ```
+- `message` & `error.message`: Human-friendly message safe to display directly in UI toasts/alerts.
 - `error.code`: Stable machine-readable string for frontend switching (`VALIDATION_ERROR`, `EMAIL_ALREADY_REGISTERED`, `INVALID_CREDENTIALS`, `TOKEN_EXPIRED`, `FORBIDDEN_RESOURCE_ACCESS`, `USER_NOT_FOUND`, etc.).
-- `error.message`: Human-friendly message safe to display directly in UI toasts/alerts.
 - `error.fields`: Present on field/validation errors so forms can highlight exact inputs.
 
 ---

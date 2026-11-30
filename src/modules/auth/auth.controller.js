@@ -1,5 +1,5 @@
 const authService = require("./auth.service");
-const { AppError, sendSuccess } = require("../../utils/apiResponse");
+const { AppError } = require("../../utils/apiResponse");
 
 const formatProfileResponse = (user) => ({
   userId: user.userId || user._id,
@@ -32,12 +32,10 @@ const formatBasicUser = (user) => ({
 const login = async (req, res, next) => {
   try {
     const result = await authService.login(req.body);
-    return sendSuccess(res, {
+    return res.json({
       message: "Login successful",
-      data: {
-        token: result.token,
-        user: formatBasicUser(result.user),
-      },
+      token: result.token,
+      user: formatBasicUser(result.user),
     });
   } catch (error) {
     return next(error);
@@ -47,10 +45,9 @@ const login = async (req, res, next) => {
 const registerSuperAdmin = async (req, res, next) => {
   try {
     const user = await authService.registerSuperAdmin(req.body);
-    return sendSuccess(res, {
-      statusCode: 201,
+    return res.status(201).json({
       message: "Super admin created successfully",
-      data: { user: formatBasicUser(user) },
+      user: formatBasicUser(user),
     });
   } catch (error) {
     return next(error);
@@ -60,9 +57,9 @@ const registerSuperAdmin = async (req, res, next) => {
 const getPublicUserProfile = async (req, res, next) => {
   try {
     const user = await authService.getPublicUserProfile(req.params.userId);
-    return sendSuccess(res, {
+    return res.json({
       message: "Public profile retrieved successfully",
-      data: { user },
+      user,
     });
   } catch (error) {
     return next(error);
@@ -74,10 +71,9 @@ const getPublicUserProfile = async (req, res, next) => {
 const registerUser = async (req, res, next) => {
   try {
     const user = await authService.registerUser(req.body, req.user._id);
-    return sendSuccess(res, {
-      statusCode: 201,
+    return res.status(201).json({
       message: "User registered successfully",
-      data: { user: formatBasicUser(user) },
+      user: formatBasicUser(user),
     });
   } catch (error) {
     return next(error);
@@ -87,9 +83,9 @@ const registerUser = async (req, res, next) => {
 const promoteToAdmin = async (req, res, next) => {
   try {
     const user = await authService.promoteToAdmin(req.params.userId);
-    return sendSuccess(res, {
+    return res.json({
       message: "User promoted to ADMIN successfully",
-      data: { user: formatBasicUser(user) },
+      user: formatBasicUser(user),
     });
   } catch (error) {
     return next(error);
@@ -99,9 +95,9 @@ const promoteToAdmin = async (req, res, next) => {
 const demoteToUser = async (req, res, next) => {
   try {
     const user = await authService.demoteToUser(req.params.userId);
-    return sendSuccess(res, {
+    return res.json({
       message: "User demoted to USER successfully",
-      data: { user: formatBasicUser(user) },
+      user: formatBasicUser(user),
     });
   } catch (error) {
     return next(error);
@@ -113,12 +109,10 @@ const demoteToUser = async (req, res, next) => {
 const getAllUsers = async (req, res, next) => {
   try {
     const users = await authService.getAllUsers();
-    return sendSuccess(res, {
+    return res.status(200).json({
       message: "Users retrieved successfully",
-      data: {
-        count: users.length,
-        users,
-      },
+      count: users.length,
+      users,
     });
   } catch (error) {
     return next(error);
@@ -142,15 +136,15 @@ const getUserById = async (req, res, next) => {
           code: "USER_NOT_FOUND",
         });
       }
-      return sendSuccess(res, {
+      return res.json({
         message: "User retrieved successfully",
-        data: { user: formatProfileResponse(user) },
+        user: formatProfileResponse(user),
       });
     }
 
-    return sendSuccess(res, {
+    return res.json({
       message: "User retrieved successfully",
-      data: { user },
+      user,
     });
   } catch (error) {
     return next(error);
@@ -160,15 +154,13 @@ const getUserById = async (req, res, next) => {
 const deactivateUser = async (req, res, next) => {
   try {
     const user = await authService.deactivateUser(req.params.userId, req.user);
-    return sendSuccess(res, {
+    return res.json({
       message: "User deactivated successfully",
-      data: {
-        user: {
-          userId: user.userId || user._id,
-          name: user.name,
-          email: user.email,
-          isActive: user.isActive,
-        },
+      user: {
+        userId: user.userId || user._id,
+        name: user.name,
+        email: user.email,
+        isActive: user.isActive,
       },
     });
   } catch (error) {
@@ -179,15 +171,13 @@ const deactivateUser = async (req, res, next) => {
 const activateUser = async (req, res, next) => {
   try {
     const user = await authService.activateUser(req.params.userId);
-    return sendSuccess(res, {
+    return res.json({
       message: "User activated successfully",
-      data: {
-        user: {
-          userId: user.userId || user._id,
-          name: user.name,
-          email: user.email,
-          isActive: user.isActive,
-        },
+      user: {
+        userId: user.userId || user._id,
+        name: user.name,
+        email: user.email,
+        isActive: user.isActive,
       },
     });
   } catch (error) {
@@ -198,14 +188,12 @@ const activateUser = async (req, res, next) => {
 const deleteUser = async (req, res, next) => {
   try {
     const user = await authService.deleteUser(req.params.userId, req.user);
-    return sendSuccess(res, {
+    return res.json({
       message: "User deleted permanently",
-      data: {
-        deletedUser: {
-          userId: user.userId || user._id,
-          name: user.name,
-          email: user.email,
-        },
+      deletedUser: {
+        userId: user.userId || user._id,
+        name: user.name,
+        email: user.email,
       },
     });
   } catch (error) {
@@ -218,9 +206,9 @@ const deleteUser = async (req, res, next) => {
 const getOwnProfile = async (req, res, next) => {
   try {
     const user = await authService.getUserById(req.user._id);
-    return sendSuccess(res, {
+    return res.json({
       message: "Profile retrieved successfully",
-      data: { user: formatProfileResponse(user) },
+      user: formatProfileResponse(user),
     });
   } catch (error) {
     return next(error);
@@ -249,9 +237,9 @@ const updateOwnProfile = async (req, res, next) => {
       req.body,
       req.file
     );
-    return sendSuccess(res, {
+    return res.json({
       message: "Profile updated successfully",
-      data: { user: formatProfileResponse(user) },
+      user: formatProfileResponse(user),
     });
   } catch (error) {
     return next(error);
@@ -261,12 +249,10 @@ const updateOwnProfile = async (req, res, next) => {
 const uploadProfilePicture = async (req, res, next) => {
   try {
     const user = await authService.updateProfilePicture(req.user._id, req.file);
-    return sendSuccess(res, {
+    return res.json({
       message: "Profile picture updated successfully",
-      data: {
-        profileImage: user.profileImage,
-        user: formatProfileResponse(user),
-      },
+      profileImage: user.profileImage,
+      user: formatProfileResponse(user),
     });
   } catch (error) {
     return next(error);
@@ -276,12 +262,10 @@ const uploadProfilePicture = async (req, res, next) => {
 const deleteProfilePicture = async (req, res, next) => {
   try {
     const user = await authService.deleteProfilePicture(req.user._id);
-    return sendSuccess(res, {
+    return res.json({
       message: "Profile picture removed successfully",
-      data: {
-        profileImage: "",
-        user: formatProfileResponse(user),
-      },
+      profileImage: "",
+      user: formatProfileResponse(user),
     });
   } catch (error) {
     return next(error);
@@ -291,13 +275,11 @@ const deleteProfilePicture = async (req, res, next) => {
 const getOwnImages = async (req, res, next) => {
   try {
     const result = await authService.getOwnImages(req.user._id);
-    return sendSuccess(res, {
+    return res.json({
       message: "Images retrieved successfully",
-      data: {
-        profileImage: result.profileImage,
-        count: result.images.length,
-        images: result.images,
-      },
+      profileImage: result.profileImage,
+      count: result.images.length,
+      images: result.images,
     });
   } catch (error) {
     return next(error);
@@ -312,13 +294,10 @@ const uploadImages = async (req, res, next) => {
       req.uploadedImages,
       captionsInput
     );
-    return sendSuccess(res, {
-      statusCode: 201,
+    return res.status(201).json({
       message: "Images uploaded successfully",
-      data: {
-        count: result.images.length,
-        images: result.images,
-      },
+      count: result.images.length,
+      images: result.images,
     });
   } catch (error) {
     return next(error);
@@ -332,9 +311,9 @@ const updateImageCaption = async (req, res, next) => {
       req.params.imageId,
       req.body?.caption
     );
-    return sendSuccess(res, {
+    return res.json({
       message: "Image caption updated successfully",
-      data: { images },
+      images,
     });
   } catch (error) {
     return next(error);
@@ -347,9 +326,9 @@ const deleteImage = async (req, res, next) => {
       req.user._id,
       req.params.imageId
     );
-    return sendSuccess(res, {
+    return res.json({
       message: "Image deleted successfully",
-      data: { images },
+      images,
     });
   } catch (error) {
     return next(error);
@@ -374,9 +353,9 @@ const updateUserProfile = async (req, res, next) => {
       req.file,
       req.user
     );
-    return sendSuccess(res, {
+    return res.json({
       message: "User profile updated successfully",
-      data: { user: formatProfileResponse(user) },
+      user: formatProfileResponse(user),
     });
   } catch (error) {
     return next(error);
@@ -390,12 +369,10 @@ const uploadUserProfilePicture = async (req, res, next) => {
       req.file,
       req.user
     );
-    return sendSuccess(res, {
+    return res.json({
       message: "User profile picture updated successfully",
-      data: {
-        profileImage: user.profileImage,
-        user: formatProfileResponse(user),
-      },
+      profileImage: user.profileImage,
+      user: formatProfileResponse(user),
     });
   } catch (error) {
     return next(error);
@@ -408,12 +385,10 @@ const deleteUserProfilePicture = async (req, res, next) => {
       req.params.userId,
       req.user
     );
-    return sendSuccess(res, {
+    return res.json({
       message: "User profile picture removed successfully",
-      data: {
-        profileImage: "",
-        user: formatProfileResponse(user),
-      },
+      profileImage: "",
+      user: formatProfileResponse(user),
     });
   } catch (error) {
     return next(error);
@@ -429,13 +404,10 @@ const uploadUserImages = async (req, res, next) => {
       captionsInput,
       req.user
     );
-    return sendSuccess(res, {
-      statusCode: 201,
+    return res.status(201).json({
       message: "User images uploaded successfully",
-      data: {
-        count: result.images.length,
-        images: result.images,
-      },
+      count: result.images.length,
+      images: result.images,
     });
   } catch (error) {
     return next(error);
@@ -450,9 +422,9 @@ const updateUserImageCaption = async (req, res, next) => {
       req.body?.caption,
       req.user
     );
-    return sendSuccess(res, {
+    return res.json({
       message: "User image caption updated successfully",
-      data: { images },
+      images,
     });
   } catch (error) {
     return next(error);
@@ -466,9 +438,9 @@ const deleteUserImage = async (req, res, next) => {
       req.params.imageId,
       req.user
     );
-    return sendSuccess(res, {
+    return res.json({
       message: "User image deleted successfully",
-      data: { images },
+      images,
     });
   } catch (error) {
     return next(error);

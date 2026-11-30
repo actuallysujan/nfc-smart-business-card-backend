@@ -43,7 +43,7 @@ const sendError = (
 
   return res.status(statusCode).json({
     success: false,
-    data: null,
+    message,
     error: errorPayload,
   });
 };
