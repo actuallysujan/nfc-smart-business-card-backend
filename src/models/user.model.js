@@ -1,5 +1,14 @@
 const mongoose = require("mongoose");
 
+const projectImageSchema = new mongoose.Schema(
+  {
+    url: { type: String, required: true },
+    publicId: { type: String, default: "" },
+    caption: { type: String, default: "", maxlength: 200 },
+  },
+  { _id: true }
+);
+
 const userSchema = new mongoose.Schema(
   {
     userId: {
@@ -9,7 +18,7 @@ const userSchema = new mongoose.Schema(
       trim: true,
       lowercase: true,
     },
-    // Existing basic fields
+    // Hero & Basic fields
     name: {
       type: String,
       required: true,
@@ -24,7 +33,12 @@ const userSchema = new mongoose.Schema(
       type: String,
       required: true,
     },
-    bio: { type: String, maxlength: 500 },
+    bio: { type: String, maxlength: 1500, default: "" },
+    valueStatement: { type: String, maxlength: 300, default: "" },
+    location: { type: String, maxlength: 150, default: "" },
+    availability: { type: String, maxlength: 120, default: "" },
+    whatImGoodAt: { type: String, maxlength: 300, default: "" },
+    nowLine: { type: String, maxlength: 300, default: "" },
     role: {
       type: String,
       enum: ["SUPER_ADMIN", "ADMIN", "USER"],
@@ -34,8 +48,8 @@ const userSchema = new mongoose.Schema(
       type: Boolean,
       default: true,
     },
-    
-    // New profile fields
+
+    // Profile & Contact fields
     lastName: {
       type: String,
       default: "",
@@ -60,6 +74,32 @@ const userSchema = new mongoose.Schema(
       type: String,
       default: "",
     },
+    resumeUrl: {
+      type: String,
+      default: "",
+    },
+    resumePublicId: {
+      type: String,
+      default: "",
+    },
+    resumeFilename: {
+      type: String,
+      default: "",
+    },
+    socialLinks: {
+      linkedin: { type: String, default: "" },
+      github: { type: String, default: "" },
+      behance: { type: String, default: "" },
+      dribbble: { type: String, default: "" },
+      website: { type: String, default: "" },
+      whatsapp: { type: String, default: "" },
+      calendly: { type: String, default: "" },
+    },
+    skills: {
+      development: { type: [String], default: [] },
+      design: { type: [String], default: [] },
+      tools: { type: [String], default: [] },
+    },
     images: [
       {
         url: {
@@ -81,7 +121,30 @@ const userSchema = new mongoose.Schema(
         },
       },
     ],
-    
+    projects: [
+      {
+        title: { type: String, required: true, maxlength: 150 },
+        summary: { type: String, default: "", maxlength: 300 },
+        coverImage: { type: String, default: "" },
+        coverImagePublicId: { type: String, default: "" },
+        screenshots: { type: [projectImageSchema], default: [] },
+        demoVideoUrl: { type: String, default: "" },
+        problem: { type: String, default: "", maxlength: 1500 },
+        role: { type: String, default: "", maxlength: 120 },
+        techStack: { type: [String], default: [] },
+        challenge: { type: String, default: "", maxlength: 1500 },
+        outcome: { type: String, default: "", maxlength: 500 },
+        liveUrl: { type: String, default: "" },
+        githubUrl: { type: String, default: "" },
+        designUrl: { type: String, default: "" },
+        wireframesUrl: { type: String, default: "" },
+        userFlow: { type: String, default: "", maxlength: 1500 },
+        finalUiImages: { type: [projectImageSchema], default: [] },
+        isFeatured: { type: Boolean, default: true },
+        order: { type: Number, default: 0 },
+      },
+    ],
+
     // Experience array
     experience: [
       {
@@ -93,11 +156,19 @@ const userSchema = new mongoose.Schema(
           type: String,
           required: true,
         },
+        type: {
+          type: String,
+          default: "",
+        },
         startDate: {
           type: Date,
         },
         endDate: {
           type: Date,
+        },
+        impact: {
+          type: String,
+          default: "",
         },
         description: {
           type: String,
@@ -108,8 +179,8 @@ const userSchema = new mongoose.Schema(
         },
       },
     ],
-    
-    // Education array
+
+    // Education & Certifications array
     education: [
       {
         institution: {
@@ -120,8 +191,16 @@ const userSchema = new mongoose.Schema(
           type: String,
           required: true,
         },
+        entryType: {
+          type: String,
+          default: "degree",
+        },
         fieldOfStudy: {
           type: String,
+        },
+        credentialUrl: {
+          type: String,
+          default: "",
         },
         startDate: {
           type: Date,
@@ -134,7 +213,49 @@ const userSchema = new mongoose.Schema(
         },
       },
     ],
-    
+
+    // Nice-to-have sections
+    testimonials: [
+      {
+        name: { type: String, required: true, maxlength: 100 },
+        role: { type: String, default: "", maxlength: 120 },
+        company: { type: String, default: "", maxlength: 120 },
+        quote: { type: String, required: true, maxlength: 500 },
+      },
+    ],
+    howIWork: [
+      {
+        stepNumber: { type: Number, default: 1 },
+        title: { type: String, required: true, maxlength: 100 },
+        description: { type: String, default: "", maxlength: 400 },
+      },
+    ],
+    articles: [
+      {
+        title: { type: String, required: true, maxlength: 200 },
+        summary: { type: String, default: "", maxlength: 400 },
+        url: { type: String, default: "" },
+        content: { type: String, default: "", maxlength: 5000 },
+        tags: { type: [String], default: [] },
+        publishedAt: { type: Date, default: Date.now },
+      },
+    ],
+    experiments: [
+      {
+        title: { type: String, required: true, maxlength: 150 },
+        description: { type: String, default: "", maxlength: 400 },
+        url: { type: String, default: "" },
+        techStack: { type: [String], default: [] },
+      },
+    ],
+
+    // Site-level / SEO metadata for public card page
+    seo: {
+      metaTitle: { type: String, default: "", maxlength: 120 },
+      metaDescription: { type: String, default: "", maxlength: 300 },
+      socialShareImage: { type: String, default: "" },
+    },
+
     // Track who created this user (for SUPER_ADMIN tracking)
     createdBy: {
       type: mongoose.Schema.Types.ObjectId,

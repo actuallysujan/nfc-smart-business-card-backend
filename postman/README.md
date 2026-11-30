@@ -63,6 +63,7 @@ All API routes are mounted under `/api/v1/auth` and `/api/v1/media` (plus `/uplo
 | `POST` | `/api/v1/auth/register-super-admin` | Public | Create a `SUPER_ADMIN` account |
 | `POST` | `/api/v1/auth/login` | Public | Authenticate and receive a 7-day JWT |
 | `GET` | `/api/v1/auth/public/users/:userId` | Public | View an active user's public NFC portfolio (no token required) |
+| `POST` | `/api/v1/auth/public/users/:userId/contact` | Public | Submit contact form (`name`, `email`, `message`) to a portfolio |
 
 #### `POST /api/v1/auth/register-super-admin`
 - **Content-Type:** `application/json`
@@ -90,25 +91,48 @@ All API routes are mounted under `/api/v1/auth` and `/api/v1/media` (plus `/uplo
 Supports either **`application/json`** or **`multipart/form-data`** (provide at least one field or file):
 - `name` *(string, optional)* — First/full name
 - `lastName` *(string, optional)* — Last name
-- `bio` *(string, optional, max 500 chars)* — Short bio
+- `bio` *(string, optional, max 1500 chars)* — 100–150 word About bio
+- `valueStatement` *(string, optional, max 300 chars)* — Hero one-sentence value statement
+- `location` *(string, optional, max 150 chars)* — Location
+- `availability` *(string, optional, max 120 chars)* — Job/freelance availability
+- `whatImGoodAt` *(string, optional, max 300 chars)* — Short specialty summary
+- `nowLine` *(string, optional, max 300 chars)* — What you're currently building/learning
 - `mobileNumber` *(string, optional)* — Phone number
 - `permanentAddress` *(string, optional)* — Address
-- `currentPosition` *(string, optional)* — Current job title
+- `currentPosition` *(string, optional)* — Title line (e.g. `"Mobile Developer & UI Designer"`)
 - `profileImage` *(file, optional, `form-data` only)* — Profile picture (`jpeg`, `jpg`, `png`, `gif`, `webp`, max 5MB; `image` key also accepted)
+- `socialLinks` *(object, optional)* — `{ linkedin, github, behance, dribbble, website, whatsapp, calendly }`
+- `skills` *(object, optional)* — `{ development: string[], design: string[], tools: string[] }`
+- `projects` *(array of objects, optional)* — `{ title*, summary, coverImage, screenshots, demoVideoUrl, problem, role, techStack, challenge, outcome, liveUrl, githubUrl, designUrl, wireframesUrl, userFlow, finalUiImages, isFeatured, order }`
 - `experience` *(array of objects, optional; JSON string if using `form-data`)*:
   - `company` *(string, required)*
   - `position` *(string, required)*
+  - `type` *(string, optional — e.g. `"full-time"`, `"internship"`, `"freelance"`)*
   - `startDate` *(ISO date string, optional)*
   - `endDate` *(ISO date string, optional)*
+  - `impact` *(string, optional — one line of impact)*
   - `description` *(string, optional)*
   - `isCurrent` *(boolean, optional, default `false`)*
 - `education` *(array of objects, optional; JSON string if using `form-data`)*:
   - `institution` *(string, required)*
   - `degree` *(string, required)*
+  - `entryType` *(string, optional — `"degree"`, `"course"`, or `"certification"`)*
   - `fieldOfStudy` *(string, optional)*
+  - `credentialUrl` *(string, optional)*
   - `startDate` *(ISO date string, optional)*
   - `endDate` *(ISO date string, optional)*
   - `description` *(string, optional)*
+- `testimonials` *(array, optional)* — `{ name*, role, company, quote* }`
+- `howIWork` *(array, optional)* — `{ stepNumber, title*, description }`
+- `articles` *(array, optional)* — `{ title*, summary, url, content, tags, publishedAt }`
+- `experiments` *(array, optional)* — `{ title*, description, url, techStack }`
+- `seo` *(object, optional)* — `{ metaTitle, metaDescription, socialShareImage }`
+
+Additional portfolio endpoints for the logged-in user (and `/api/v1/auth/users/:userId/...` for `ADMIN`/`SUPER_ADMIN`):
+- `POST` / `PUT` / `DELETE` `/api/v1/auth/profile/resume` — Upload/replace/delete downloadable PDF resume (`resume` or `file` field, `.pdf`, max 10MB)
+- `POST /api/v1/auth/profile/projects/images` — Upload 1–10 project images (`images` field)
+- `GET /api/v1/auth/profile/messages` — List visitor contact messages
+- `PATCH /api/v1/auth/profile/messages/:messageId/read` & `DELETE /api/v1/auth/profile/messages/:messageId` — Manage contact messages
 
 ---
 

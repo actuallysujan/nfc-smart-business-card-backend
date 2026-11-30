@@ -6,12 +6,14 @@ const {
   uploadProfilePicture,
   uploadOptionalProfilePicture,
   uploadGalleryImages,
+  uploadResume,
 } = require("../../config/upload");
 
 /* ================= PUBLIC ROUTES ================= */
 router.post("/register-super-admin", authController.registerSuperAdmin);  //! This URL registers SUPER-ADMIN
 router.post("/login", authController.login);
 router.get("/public/users/:userId", authController.getPublicUserProfile);
+router.post("/public/users/:userId/contact", authController.submitContactMessage);
 
 /* ================= PROTECTED ROUTES (SUPER_ADMIN ONLY) ================= */
 router.post("/register-user", protect(["SUPER_ADMIN"]), authController.registerUser);
@@ -27,6 +29,10 @@ router.delete("/users/:userId/picture", protect(["SUPER_ADMIN", "ADMIN"]), authC
 router.post("/users/:userId/images", protect(["SUPER_ADMIN", "ADMIN"]), uploadGalleryImages, authController.uploadUserImages);
 router.patch("/users/:userId/images/:imageId", protect(["SUPER_ADMIN", "ADMIN"]), authController.updateUserImageCaption);
 router.delete("/users/:userId/images/:imageId", protect(["SUPER_ADMIN", "ADMIN"]), authController.deleteUserImage);
+router.post("/users/:userId/resume", protect(["SUPER_ADMIN", "ADMIN"]), uploadResume, authController.uploadUserResume);
+router.put("/users/:userId/resume", protect(["SUPER_ADMIN", "ADMIN"]), uploadResume, authController.uploadUserResume);
+router.delete("/users/:userId/resume", protect(["SUPER_ADMIN", "ADMIN"]), authController.deleteUserResume);
+router.post("/users/:userId/projects/images", protect(["SUPER_ADMIN", "ADMIN"]), uploadGalleryImages, authController.uploadUserProjectImages);
 router.patch("/users/:userId/deactivate", protect(["SUPER_ADMIN", "ADMIN"]), authController.deactivateUser);
 router.patch("/users/:userId/activate", protect(["SUPER_ADMIN", "ADMIN"]), authController.activateUser);
 router.delete("/users/:userId", protect(["SUPER_ADMIN", "ADMIN"]), authController.deleteUser);
@@ -45,5 +51,14 @@ router.get("/profile/images", protect(), authController.getOwnImages);
 router.post("/profile/images", protect(), uploadGalleryImages, authController.uploadImages);
 router.patch("/profile/images/:imageId", protect(), authController.updateImageCaption);
 router.delete("/profile/images/:imageId", protect(), authController.deleteImage);
+
+/* ================= RESUME, PROJECT ASSETS & CONTACT MESSAGES ================= */
+router.post("/profile/resume", protect(), uploadResume, authController.uploadResume);
+router.put("/profile/resume", protect(), uploadResume, authController.uploadResume);
+router.delete("/profile/resume", protect(), authController.deleteResume);
+router.post("/profile/projects/images", protect(), uploadGalleryImages, authController.uploadProjectImages);
+router.get("/profile/messages", protect(), authController.getOwnMessages);
+router.patch("/profile/messages/:messageId/read", protect(), authController.markMessageRead);
+router.delete("/profile/messages/:messageId", protect(), authController.deleteOwnMessage);
 
 module.exports = router;

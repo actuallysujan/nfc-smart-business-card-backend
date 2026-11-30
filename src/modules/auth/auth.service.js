@@ -11,6 +11,17 @@ const { isValidUserIdentifier } = require("../../utils/userId");
 const { canManageRole } = require("../../config/permissions.config");
 const { sanitizeText } = require("../../middlewares/sanitize.middleware");
 const { AppError } = require("../../utils/apiResponse");
+const {
+  sanitizeUrlString,
+  sanitizeSocialLinks,
+  sanitizeSkills,
+  sanitizeSeo,
+  sanitizeProjects,
+  sanitizeTestimonials,
+  sanitizeHowIWork,
+  sanitizeArticles,
+  sanitizeExperiments,
+} = require("../../utils/portfolioSanitizers");
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -79,8 +90,14 @@ const sanitizeExperienceList = (items) => {
     return {
       company,
       position,
+      ...(item.type !== undefined && {
+        type: sanitizeText(item.type, { maxLength: 60 }),
+      }),
       ...(item.startDate !== undefined && { startDate: item.startDate }),
       ...(item.endDate !== undefined && { endDate: item.endDate }),
+      ...(item.impact !== undefined && {
+        impact: sanitizeText(item.impact, { maxLength: 300 }),
+      }),
       ...(item.description !== undefined && {
         description: sanitizeText(item.description, { maxLength: 1000 }),
       }),
@@ -112,8 +129,14 @@ const sanitizeEducationList = (items) => {
     return {
       institution,
       degree,
+      ...(item.entryType !== undefined && {
+        entryType: sanitizeText(item.entryType, { maxLength: 60 }),
+      }),
       ...(item.fieldOfStudy !== undefined && {
         fieldOfStudy: sanitizeText(item.fieldOfStudy, { maxLength: 150 }),
+      }),
+      ...(item.credentialUrl !== undefined && {
+        credentialUrl: sanitizeUrlString(item.credentialUrl),
       }),
       ...(item.startDate !== undefined && { startDate: item.startDate }),
       ...(item.endDate !== undefined && { endDate: item.endDate }),
@@ -333,13 +356,28 @@ const formatPublicProfile = (user) => ({
   lastName: user.lastName || "",
   email: user.email,
   bio: user.bio || "",
+  valueStatement: user.valueStatement || "",
+  location: user.location || "",
+  availability: user.availability || "",
+  whatImGoodAt: user.whatImGoodAt || "",
+  nowLine: user.nowLine || "",
   mobileNumber: user.mobileNumber || "",
   permanentAddress: user.permanentAddress || "",
   profileImage: user.profileImage || "",
+  resumeUrl: user.resumeUrl || "",
+  resumeFilename: user.resumeFilename || "",
+  socialLinks: user.socialLinks || {},
+  skills: user.skills || { development: [], design: [], tools: [] },
   images: formatImages(user.images),
+  projects: user.projects || [],
   currentPosition: user.currentPosition || "",
   experience: user.experience || [],
   education: user.education || [],
+  testimonials: user.testimonials || [],
+  howIWork: user.howIWork || [],
+  articles: user.articles || [],
+  experiments: user.experiments || [],
+  seo: user.seo || { metaTitle: "", metaDescription: "", socialShareImage: "" },
 });
 
 const getUserById = async (userId) => {
@@ -473,11 +511,26 @@ const deleteUser = async (userId, currentActor) => {
   const deletedUser = await authRepo.deleteUser(user._id);
 
   await deleteStoredImage(user.profileImagePublicId, user.profileImage);
+  await deleteStoredImage(user.resumePublicId, user.resumeUrl);
   if (Array.isArray(user.images) && user.images.length > 0) {
     await Promise.all(
       user.images.map((img) => deleteStoredImage(img.publicId, img.url))
     );
   }
+  if (Array.isArray(user.projects) && user.projects.length > 0) {
+    const projectCleanup = [];
+    for (const proj of user.projects) {
+      projectCleanup.push(deleteStoredImage(proj.coverImagePublicId, proj.coverImage));
+      for (const s of proj.screenshots || []) {
+        projectCleanup.push(deleteStoredImage(s.publicId, s.url));
+      }
+      for (const f of proj.finalUiImages || []) {
+        projectCleanup.push(deleteStoredImage(f.publicId, f.url));
+      }
+    }
+    await Promise.all(projectCleanup);
+  }
+  await authRepo.deleteContactMessagesByRecipient(user._id);
 
   return deletedUser;
 };
@@ -515,11 +568,24 @@ const updateOwnProfile = async (
     lastName,
     email,
     bio,
+    valueStatement,
+    location,
+    availability,
+    whatImGoodAt,
+    nowLine,
     mobileNumber,
     permanentAddress,
     currentPosition,
+    socialLinks,
+    skills,
+    projects,
     experience,
     education,
+    testimonials,
+    howIWork,
+    articles,
+    experiments,
+    seo,
   } = data;
 
   const fields = {};
@@ -533,11 +599,26 @@ const updateOwnProfile = async (
   if (bio !== undefined) {
     if (typeof bio !== "string") {
       fields.bio = "Bio must be text.";
-    } else if (bio.trim().length > 500) {
-      fields.bio = "Bio must be 500 characters or fewer.";
+    } else if (bio.trim().length > 1500) {
+      fields.bio = "Bio must be 1500 characters or fewer.";
     } else {
-      updateData.bio = sanitizeText(bio, { maxLength: 500 });
+      updateData.bio = sanitizeText(bio, { maxLength: 1500 });
     }
+  }
+  if (valueStatement !== undefined) {
+    updateData.valueStatement = sanitizeText(valueStatement, { maxLength: 300 });
+  }
+  if (location !== undefined) {
+    updateData.location = sanitizeText(location, { maxLength: 150 });
+  }
+  if (availability !== undefined) {
+    updateData.availability = sanitizeText(availability, { maxLength: 120 });
+  }
+  if (whatImGoodAt !== undefined) {
+    updateData.whatImGoodAt = sanitizeText(whatImGoodAt, { maxLength: 300 });
+  }
+  if (nowLine !== undefined) {
+    updateData.nowLine = sanitizeText(nowLine, { maxLength: 300 });
   }
   if (lastName !== undefined) {
     updateData.lastName = sanitizeText(lastName, { maxLength: 100 });
@@ -581,25 +662,27 @@ const updateOwnProfile = async (
     }
   }
 
-  if (experience !== undefined) {
-    try {
-      updateData.experience = sanitizeExperienceList(
-        parseArrayField(experience, "experience", "Experience")
-      );
-    } catch (err) {
-      if (file) await cleanupUploadedFiles([file]);
-      throw err;
-    }
-  }
+  const structuredParsers = [
+    ["experience", experience, () => sanitizeExperienceList(parseArrayField(experience, "experience", "Experience"))],
+    ["education", education, () => sanitizeEducationList(parseArrayField(education, "education", "Education"))],
+    ["socialLinks", socialLinks, () => sanitizeSocialLinks(socialLinks)],
+    ["skills", skills, () => sanitizeSkills(skills)],
+    ["projects", projects, () => sanitizeProjects(projects)],
+    ["testimonials", testimonials, () => sanitizeTestimonials(testimonials)],
+    ["howIWork", howIWork, () => sanitizeHowIWork(howIWork)],
+    ["articles", articles, () => sanitizeArticles(articles)],
+    ["experiments", experiments, () => sanitizeExperiments(experiments)],
+    ["seo", seo, () => sanitizeSeo(seo)],
+  ];
 
-  if (education !== undefined) {
-    try {
-      updateData.education = sanitizeEducationList(
-        parseArrayField(education, "education", "Education")
-      );
-    } catch (err) {
-      if (file) await cleanupUploadedFiles([file]);
-      throw err;
+  for (const [key, rawVal, parseFn] of structuredParsers) {
+    if (rawVal !== undefined) {
+      try {
+        updateData[key] = parseFn();
+      } catch (err) {
+        if (file) await cleanupUploadedFiles([file]);
+        throw err;
+      }
     }
   }
 
@@ -873,6 +956,178 @@ const deleteUserImageByAdmin = async (
   return deleteImage(targetUser._id, imageId);
 };
 
+const updateResume = async (userId, file) => {
+  if (!file) {
+    throw createServiceError(
+      "Please select a PDF resume file to upload.",
+      400,
+      "FILE_REQUIRED",
+      { resume: "Resume PDF file is required." }
+    );
+  }
+
+  const existingUser = await authRepo.findById(userId);
+  if (!existingUser) {
+    await cleanupUploadedFiles([file]);
+    throw createServiceError("User not found.", 404, "USER_NOT_FOUND");
+  }
+
+  const uploaded = await saveUploadedFile(file, "resumes", existingUser._id);
+  const previousResumePublicId = existingUser.resumePublicId || "";
+  const previousResumeUrl = existingUser.resumeUrl || "";
+
+  let user;
+  try {
+    user = await authRepo.updateUserProfile(userId, {
+      resumeUrl: uploaded.url,
+      resumePublicId: uploaded.publicId,
+      resumeFilename: sanitizeText(file.originalname || "resume.pdf", { maxLength: 150 }),
+    });
+  } catch (err) {
+    await deleteStoredImage(uploaded.publicId, uploaded.url);
+    throw err;
+  }
+
+  if (
+    (previousResumePublicId || previousResumeUrl) &&
+    previousResumePublicId !== uploaded.publicId
+  ) {
+    await deleteStoredImage(previousResumePublicId, previousResumeUrl);
+  }
+
+  return user;
+};
+
+const deleteResume = async (userId) => {
+  const existingUser = await authRepo.findById(userId);
+  if (!existingUser) {
+    throw createServiceError("User not found.", 404, "USER_NOT_FOUND");
+  }
+
+  const previousResumePublicId = existingUser.resumePublicId || "";
+  const previousResumeUrl = existingUser.resumeUrl || "";
+
+  const user = await authRepo.updateUserProfile(userId, {
+    resumeUrl: "",
+    resumePublicId: "",
+    resumeFilename: "",
+  });
+
+  await deleteStoredImage(previousResumePublicId, previousResumeUrl);
+  return user;
+};
+
+const updateUserResumeByAdmin = async (targetUserId, file, actorUser = null) => {
+  let targetUser;
+  try {
+    targetUser = await ensureCanEditUser(targetUserId, actorUser);
+  } catch (err) {
+    if (file) await cleanupUploadedFiles([file]);
+    throw err;
+  }
+  return updateResume(targetUser._id, file);
+};
+
+const deleteUserResumeByAdmin = async (targetUserId, actorUser = null) => {
+  const targetUser = await ensureCanEditUser(targetUserId, actorUser);
+  return deleteResume(targetUser._id);
+};
+
+const uploadProjectImages = async (userId, files = []) => {
+  if (!Array.isArray(files) || files.length === 0) {
+    throw createServiceError(
+      "Please select at least one project image to upload.",
+      400,
+      "FILE_REQUIRED",
+      { images: "At least one image file is required." }
+    );
+  }
+
+  const existingUser = await authRepo.findById(userId);
+  if (!existingUser) {
+    await cleanupUploadedFiles(files);
+    throw createServiceError("User not found.", 404, "USER_NOT_FOUND");
+  }
+
+  return Promise.all(
+    files.map((file) => saveUploadedFile(file, "projects", existingUser._id))
+  );
+};
+
+const uploadUserProjectImagesByAdmin = async (
+  targetUserId,
+  files = [],
+  actorUser = null
+) => {
+  let targetUser;
+  try {
+    targetUser = await ensureCanEditUser(targetUserId, actorUser);
+  } catch (err) {
+    if (Array.isArray(files) && files.length > 0) {
+      await cleanupUploadedFiles(files);
+    }
+    throw err;
+  }
+  return uploadProjectImages(targetUser._id, files);
+};
+
+const submitContactMessage = async (targetUserId, { name, email, message } = {}) => {
+  const recipient = await getUserById(targetUserId);
+  if (!recipient.isActive) {
+    throw createServiceError("User not found.", 404, "USER_NOT_FOUND");
+  }
+
+  const fields = {};
+  const cleanName = sanitizeText(name, { maxLength: 100 });
+  if (!cleanName) fields.name = "Your name is required.";
+
+  let normalizedEmail = "";
+  if (typeof email !== "string" || !email.trim()) {
+    fields.email = "Your email is required.";
+  } else if (!EMAIL_PATTERN.test(email.trim())) {
+    fields.email = "Please enter a valid email address.";
+  } else {
+    normalizedEmail = email.trim().toLowerCase();
+  }
+
+  const cleanMessage = sanitizeText(message, { maxLength: 2000 });
+  if (!cleanMessage) fields.message = "Message cannot be empty.";
+
+  if (Object.keys(fields).length > 0) {
+    throwValidationErrors(fields, "Please fill out all contact form fields.");
+  }
+
+  return authRepo.createContactMessage({
+    recipient: recipient._id,
+    recipientUserId: recipient.userId || String(recipient._id),
+    name: cleanName,
+    email: normalizedEmail,
+    message: cleanMessage,
+  });
+};
+
+const getOwnMessages = async (userId) => {
+  return authRepo.findContactMessagesByRecipient(userId);
+};
+
+const markMessageRead = async (userId, messageId) => {
+  if (!mongoose.Types.ObjectId.isValid(messageId)) {
+    throw createServiceError("Invalid message ID format.", 400, "INVALID_MESSAGE_ID");
+  }
+  const msg = await authRepo.markContactMessageRead(userId, messageId);
+  if (!msg) throw createServiceError("Message not found.", 404, "MESSAGE_NOT_FOUND");
+  return msg;
+};
+
+const deleteOwnMessage = async (userId, messageId) => {
+  if (!mongoose.Types.ObjectId.isValid(messageId)) {
+    throw createServiceError("Invalid message ID format.", 400, "INVALID_MESSAGE_ID");
+  }
+  const msg = await authRepo.deleteContactMessage(userId, messageId);
+  if (!msg) throw createServiceError("Message not found.", 404, "MESSAGE_NOT_FOUND");
+  return msg;
+};
+
 module.exports = {
   login,
   registerSuperAdmin,
@@ -893,11 +1148,21 @@ module.exports = {
   addImages,
   updateImageCaption,
   deleteImage,
+  updateResume,
+  deleteResume,
+  uploadProjectImages,
+  submitContactMessage,
+  getOwnMessages,
+  markMessageRead,
+  deleteOwnMessage,
   updateUserProfileByAdmin,
   updateUserPictureByAdmin,
   deleteUserPictureByAdmin,
   addUserImagesByAdmin,
   updateUserImageCaptionByAdmin,
   deleteUserImageByAdmin,
+  updateUserResumeByAdmin,
+  deleteUserResumeByAdmin,
+  uploadUserProjectImagesByAdmin,
   formatImages,
 };

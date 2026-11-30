@@ -168,7 +168,48 @@
                 "{{userId}}"
               ]
             },
-            "description": "Public NFC card / portfolio endpoint. Fetches an active user's public profile (`name`, `fullName`, `lastName`, `email`, `bio`, `mobileNumber`, `permanentAddress`, `profileImage`, `images`, `currentPosition`, `experience`, `education`) **without requiring a Bearer token**.\n\n**Auth:** Public (No token required)\n\n**Path Params:**\n- `userId` — Sequential user ID (e.g. `uid_001`) or MongoDB ObjectId"
+            "description": "Public NFC card / portfolio endpoint. Fetches an active user's public profile (Hero, About, Projects, Skills, Experience, Education, Social Links, Resume URL, Testimonials, How I Work, Articles, Experiments, SEO metadata) **without requiring a Bearer token**.\n\n**Auth:** Public (No token required)\n\n**Path Params:**\n- `userId` — Sequential user ID (e.g. `uid_001`) or MongoDB ObjectId"
+          },
+          "response": []
+        },
+        {
+          "name": "Submit Contact Message (No Auth)",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Alex Recruiter\",\n  \"email\": \"alex@company.com\",\n  \"message\": \"Hi! Loved your NFC portfolio. Are you open to freelance mobile projects?\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/public/users/{{userId}}/contact",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "public",
+                "users",
+                "{{userId}}",
+                "contact"
+              ]
+            },
+            "description": "Public contact form submission for an NFC portfolio card (`/u/[userId]`).\n\n**Auth:** Public (No token required)\n\n**Body Keys (`application/json`):**\n- `name` (string, required)\n- `email` (string, required)\n- `message` (string, required, max 2000 chars)"
           },
           "response": []
         }
@@ -211,7 +252,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"John\",\n  \"lastName\": \"Doe\",\n  \"bio\": \"Product Engineer building NFC smart cards.\",\n  \"mobileNumber\": \"+1-555-0199\",\n  \"permanentAddress\": \"123 Main Street, Austin, TX\",\n  \"currentPosition\": \"Senior Software Engineer\",\n  \"experience\": [\n    {\n      \"company\": \"Acme Corp\",\n      \"position\": \"Senior Software Engineer\",\n      \"startDate\": \"2023-01-01\",\n      \"isCurrent\": true,\n      \"description\": \"Leading backend architecture\"\n    }\n  ],\n  \"education\": [\n    {\n      \"institution\": \"State University\",\n      \"degree\": \"B.S.\",\n      \"fieldOfStudy\": \"Computer Science\",\n      \"startDate\": \"2017-09-01\",\n      \"endDate\": \"2021-05-15\",\n      \"description\": \"Graduated with honors\"\n    }\n  ]\n}",
+              "raw": "{\n  \"name\": \"John\",\n  \"lastName\": \"Doe\",\n  \"currentPosition\": \"Mobile Developer & UI Designer\",\n  \"valueStatement\": \"I design and build fast, intuitive mobile apps for early-stage startups.\",\n  \"bio\": \"Product-minded developer and UI designer focused on turning complex workflows into clean mobile experiences.\",\n  \"location\": \"Austin, TX\",\n  \"availability\": \"Open to jobs & freelance\",\n  \"whatImGoodAt\": \"React Native, TypeScript, and Figma design systems\",\n  \"nowLine\": \"Building an offline-first NFC smart business card platform\",\n  \"mobileNumber\": \"+1-555-0199\",\n  \"permanentAddress\": \"123 Main Street, Austin, TX\",\n  \"socialLinks\": {\n    \"linkedin\": \"https://linkedin.com/in/johndoe\",\n    \"github\": \"https://github.com/johndoe\",\n    \"behance\": \"https://behance.net/johndoe\",\n    \"dribbble\": \"https://dribbble.com/johndoe\",\n    \"website\": \"https://johndoe.dev\",\n    \"whatsapp\": \"https://wa.me/15550199\",\n    \"calendly\": \"https://calendly.com/johndoe\"\n  },\n  \"skills\": {\n    \"development\": [\"TypeScript\", \"React Native\", \"Next.js\", \"Node.js\", \"MongoDB\"],\n    \"design\": [\"Figma\", \"Prototyping\", \"UI/UX\", \"Design Systems\"],\n    \"tools\": [\"Git\", \"Postman\", \"Docker\", \"Render\"]\n  },\n  \"projects\": [\n    {\n      \"title\": \"NFC Smart Card App\",\n      \"summary\": \"Instant digital portfolio shared via NFC tap.\",\n      \"coverImage\": \"https://example.com/cover.png\",\n      \"screenshots\": [\"https://example.com/s1.png\", \"https://example.com/s2.png\"],\n      \"demoVideoUrl\": \"https://example.com/demo.mp4\",\n      \"problem\": \"Paper business cards get lost and quickly go out of date.\",\n      \"role\": \"Developer & UI Designer\",\n      \"techStack\": [\"Next.js\", \"Express\", \"MongoDB\", \"Figma\"],\n      \"challenge\": \"Handling offline scans and instant media loading on mobile networks.\",\n      \"outcome\": \"Cut onboarding time by 60% across 500+ active cards.\",\n      \"liveUrl\": \"https://example.com\",\n      \"githubUrl\": \"https://github.com/johndoe/nfc-card\",\n      \"designUrl\": \"https://figma.com/file/example\",\n      \"wireframesUrl\": \"https://figma.com/file/wireframes\",\n      \"userFlow\": \"Tap NFC -> Load public profile -> Save contact or send inquiry\"\n    }\n  ],\n  \"experience\": [\n    {\n      \"company\": \"Acme Corp\",\n      \"position\": \"Mobile Developer\",\n      \"type\": \"full-time\",\n      \"startDate\": \"2023-01-01\",\n      \"isCurrent\": true,\n      \"impact\": \"Reduced checkout drop-off by 28% through redesigned onboarding.\",\n      \"description\": \"Leading mobile architecture and UI design system\"\n    }\n  ],\n  \"education\": [\n    {\n      \"institution\": \"State University\",\n      \"degree\": \"B.S.\",\n      \"entryType\": \"degree\",\n      \"fieldOfStudy\": \"Computer Science\",\n      \"startDate\": \"2017-09-01\",\n      \"endDate\": \"2021-05-15\",\n      \"description\": \"Graduated with honors\"\n    }\n  ],\n  \"testimonials\": [\n    {\n      \"name\": \"Sarah Lee\",\n      \"role\": \"Product Manager\",\n      \"company\": \"Acme Corp\",\n      \"quote\": \"Delivered our mobile redesign ahead of schedule with zero regressions.\"\n    }\n  ],\n  \"howIWork\": [\n    { \"stepNumber\": 1, \"title\": \"Understand\", \"description\": \"Align on user goals and constraints.\" },\n    { \"stepNumber\": 2, \"title\": \"Design\", \"description\": \"Wireframe flows and craft UI in Figma.\" },\n    { \"stepNumber\": 3, \"title\": \"Build\", \"description\": \"Implement clean frontend and API code.\" },\n    { \"stepNumber\": 4, \"title\": \"Test\", \"description\": \"Verify edge cases across devices.\" },\n    { \"stepNumber\": 5, \"title\": \"Launch\", \"description\": \"Deploy, monitor, and iterate.\" }\n  ],\n  \"articles\": [\n    {\n      \"title\": \"Designing Fast NFC Experiences\",\n      \"summary\": \"Lessons learned optimizing mobile tap-to-load flows.\",\n      \"url\": \"https://johndoe.dev/blog/nfc-ux\",\n      \"tags\": [\"UX\", \"Mobile\"]\n    }\n  ],\n  \"experiments\": [\n    {\n      \"title\": \"QR vCard Generator\",\n      \"description\": \"Tiny offline vCard generator built in 1 day.\",\n      \"url\": \"https://github.com/johndoe/vcard-gen\",\n      \"techStack\": [\"TypeScript\"]\n    }\n  ],\n  \"seo\": {\n    \"metaTitle\": \"John Doe — Mobile Developer & UI Designer\",\n    \"metaDescription\": \"Portfolio, projects, and contact details for John Doe.\",\n    \"socialShareImage\": \"https://example.com/og-image.png\"\n  }\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -569,7 +610,118 @@
                 "{{baseUrl}}{{imagePath}}"
               ]
             },
-            "description": "Fetches an uploaded image stored in MongoDB using the relative URL returned by upload endpoints (e.g. `/api/v1/media/<mediaId>`).\n\nNote: If Cloudinary is configured in `.env`, the upload endpoints return full `https://...` URLs directly."
+            "description": "Fetches an uploaded image or PDF stored in MongoDB using the relative URL returned by upload endpoints (e.g. `/api/v1/media/<mediaId>`).\n\nNote: If Cloudinary is configured in `.env`, the upload endpoints return full `https://...` URLs directly."
+          },
+          "response": []
+        },
+        {
+          "name": "Upload / Replace Resume PDF",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "resume",
+                  "type": "file",
+                  "src": "",
+                  "description": "PDF file (.pdf, max 10MB)"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/profile/resume",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "profile",
+                "resume"
+              ]
+            },
+            "description": "Uploads or replaces the logged-in user's downloadable PDF resume.\n\n**Auth:** Bearer Token\n\n**Body Keys (`multipart/form-data`):**\n- `resume` (File, required — `.pdf`, max 10MB; `file` key also accepted)"
+          },
+          "response": []
+        },
+        {
+          "name": "Delete Resume PDF",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/profile/resume",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "profile",
+                "resume"
+              ]
+            },
+            "description": "Removes the logged-in user's PDF resume from MongoDB.\n\n**Auth:** Bearer Token"
+          },
+          "response": []
+        },
+        {
+          "name": "Upload Project Images",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "images",
+                  "type": "file",
+                  "src": "",
+                  "description": "Select 1 to 10 project cover/screenshot/wireframe/UI images"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/profile/projects/images",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "profile",
+                "projects",
+                "images"
+              ]
+            },
+            "description": "Uploads 1–10 images for project covers, screenshots, wireframes, or final UI, returning `{ url, publicId }` entries to attach to `projects`.\n\n**Auth:** Bearer Token"
+          },
+          "response": []
+        },
+        {
+          "name": "Get Own Contact Messages",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/profile/messages",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "profile",
+                "messages"
+              ]
+            },
+            "description": "Retrieves contact form messages sent to your public portfolio.\n\n**Auth:** Bearer Token"
           },
           "response": []
         }

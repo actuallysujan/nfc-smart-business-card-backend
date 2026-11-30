@@ -1,5 +1,6 @@
 const mongoose = require("mongoose");
 const User = require("../../models/user.model");
+const ContactMessage = require("../../models/contactMessage.model");
 const { getNextUserId, isCustomUserId } = require("../../utils/userId");
 
 const findByEmail = (email) => {
@@ -111,6 +112,34 @@ const removeUserImage = async (userId, imageId) => {
     .populate("createdBy", "name email");
 };
 
+const createContactMessage = (data) => {
+  return ContactMessage.create(data);
+};
+
+const findContactMessagesByRecipient = (recipientId) => {
+  return ContactMessage.find({ recipient: recipientId })
+    .sort({ createdAt: -1 });
+};
+
+const markContactMessageRead = (recipientId, messageId) => {
+  return ContactMessage.findOneAndUpdate(
+    { _id: messageId, recipient: recipientId },
+    { $set: { isRead: true } },
+    { new: true }
+  );
+};
+
+const deleteContactMessage = (recipientId, messageId) => {
+  return ContactMessage.findOneAndDelete({
+    _id: messageId,
+    recipient: recipientId,
+  });
+};
+
+const deleteContactMessagesByRecipient = (recipientId) => {
+  return ContactMessage.deleteMany({ recipient: recipientId });
+};
+
 module.exports = {
   findByEmail,
   findById,
@@ -124,4 +153,9 @@ module.exports = {
   addUserImages,
   updateUserImageCaption,
   removeUserImage,
+  createContactMessage,
+  findContactMessagesByRecipient,
+  markContactMessageRead,
+  deleteContactMessage,
+  deleteContactMessagesByRecipient,
 };

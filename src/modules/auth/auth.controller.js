@@ -7,14 +7,29 @@ const formatProfileResponse = (user) => ({
   lastName: user.lastName,
   email: user.email,
   bio: user.bio,
+  valueStatement: user.valueStatement || "",
+  location: user.location || "",
+  availability: user.availability || "",
+  whatImGoodAt: user.whatImGoodAt || "",
+  nowLine: user.nowLine || "",
   mobileNumber: user.mobileNumber,
   permanentAddress: user.permanentAddress,
   profileImage: user.profileImage || "",
+  resumeUrl: user.resumeUrl || "",
+  resumeFilename: user.resumeFilename || "",
+  socialLinks: user.socialLinks || {},
+  skills: user.skills || { development: [], design: [], tools: [] },
   images: authService.formatImages(user.images),
+  projects: user.projects || [],
   role: user.role,
   currentPosition: user.currentPosition,
   experience: user.experience,
   education: user.education,
+  testimonials: user.testimonials || [],
+  howIWork: user.howIWork || [],
+  articles: user.articles || [],
+  experiments: user.experiments || [],
+  seo: user.seo || { metaTitle: "", metaDescription: "", socialShareImage: "" },
   isActive: user.isActive,
   createdBy: user.createdBy,
   createdAt: user.createdAt,
@@ -447,11 +462,170 @@ const deleteUserImage = async (req, res, next) => {
   }
 };
 
+/* ================= RESUME, PROJECT ASSETS & CONTACT FORM ================= */
+
+const uploadResume = async (req, res, next) => {
+  try {
+    const user = await authService.updateResume(req.user._id, req.file);
+    return res.json({
+      message: "Resume uploaded successfully",
+      resumeUrl: user.resumeUrl,
+      resumeFilename: user.resumeFilename,
+      user: formatProfileResponse(user),
+    });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+const deleteResume = async (req, res, next) => {
+  try {
+    const user = await authService.deleteResume(req.user._id);
+    return res.json({
+      message: "Resume removed successfully",
+      resumeUrl: "",
+      resumeFilename: "",
+      user: formatProfileResponse(user),
+    });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+const uploadUserResume = async (req, res, next) => {
+  try {
+    const user = await authService.updateUserResumeByAdmin(
+      req.params.userId,
+      req.file,
+      req.user
+    );
+    return res.json({
+      message: "User resume uploaded successfully",
+      resumeUrl: user.resumeUrl,
+      resumeFilename: user.resumeFilename,
+      user: formatProfileResponse(user),
+    });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+const deleteUserResume = async (req, res, next) => {
+  try {
+    const user = await authService.deleteUserResumeByAdmin(
+      req.params.userId,
+      req.user
+    );
+    return res.json({
+      message: "User resume removed successfully",
+      resumeUrl: "",
+      resumeFilename: "",
+      user: formatProfileResponse(user),
+    });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+const uploadProjectImages = async (req, res, next) => {
+  try {
+    const uploaded = await authService.uploadProjectImages(
+      req.user._id,
+      req.uploadedImages
+    );
+    return res.status(201).json({
+      message: "Project images uploaded successfully",
+      count: uploaded.length,
+      images: uploaded,
+    });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+const uploadUserProjectImages = async (req, res, next) => {
+  try {
+    const uploaded = await authService.uploadUserProjectImagesByAdmin(
+      req.params.userId,
+      req.uploadedImages,
+      req.user
+    );
+    return res.status(201).json({
+      message: "User project images uploaded successfully",
+      count: uploaded.length,
+      images: uploaded,
+    });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+const submitContactMessage = async (req, res, next) => {
+  try {
+    const saved = await authService.submitContactMessage(
+      req.params.userId,
+      req.body
+    );
+    return res.status(201).json({
+      message: "Message sent successfully",
+      contactMessage: {
+        _id: saved._id,
+        name: saved.name,
+        email: saved.email,
+        message: saved.message,
+        createdAt: saved.createdAt,
+      },
+    });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+const getOwnMessages = async (req, res, next) => {
+  try {
+    const messages = await authService.getOwnMessages(req.user._id);
+    return res.json({
+      message: "Messages retrieved successfully",
+      count: messages.length,
+      messages,
+    });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+const markMessageRead = async (req, res, next) => {
+  try {
+    const updated = await authService.markMessageRead(
+      req.user._id,
+      req.params.messageId
+    );
+    return res.json({
+      message: "Message marked as read",
+      contactMessage: updated,
+    });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+const deleteOwnMessage = async (req, res, next) => {
+  try {
+    await authService.deleteOwnMessage(req.user._id, req.params.messageId);
+    return res.json({
+      message: "Message deleted successfully",
+    });
+  } catch (error) {
+    return next(error);
+  }
+};
+
 module.exports = {
   // Public
   login,
   registerSuperAdmin,
   getPublicUserProfile,
+  submitContactMessage,
 
   // Super Admin only
   registerUser,
@@ -467,6 +641,9 @@ module.exports = {
   uploadUserImages,
   updateUserImageCaption,
   deleteUserImage,
+  uploadUserResume,
+  deleteUserResume,
+  uploadUserProjectImages,
   deactivateUser,
   activateUser,
   deleteUser,
@@ -480,4 +657,10 @@ module.exports = {
   uploadImages,
   updateImageCaption,
   deleteImage,
+  uploadResume,
+  deleteResume,
+  uploadProjectImages,
+  getOwnMessages,
+  markMessageRead,
+  deleteOwnMessage,
 };

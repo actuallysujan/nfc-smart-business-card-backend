@@ -36,15 +36,20 @@ if (isCloudinaryConfigured()) {
 
 const createStorage = (folder) => {
   if (isCloudinaryConfigured()) {
+    const isResume = folder === "resumes";
     return new CloudinaryStorage({
       cloudinary,
       params: {
         folder: `nfc-smart-business-card/${folder}`,
-        allowed_formats: ["jpg", "jpeg", "png", "gif", "webp"],
-        transformation:
-          folder === "profiles"
-            ? [{ width: 500, height: 500, crop: "limit" }]
-            : [{ width: 1600, height: 1600, crop: "limit" }],
+        ...(isResume
+          ? { resource_type: "raw", allowed_formats: ["pdf"] }
+          : {
+              allowed_formats: ["jpg", "jpeg", "png", "gif", "webp"],
+              transformation:
+                folder === "profiles"
+                  ? [{ width: 500, height: 500, crop: "limit" }]
+                  : [{ width: 1600, height: 1600, crop: "limit" }],
+            }),
       },
     });
   }
@@ -75,11 +80,30 @@ const imageFileFilter = (req, file, cb) => {
   );
 };
 
-const createUploader = (folder) =>
+const pdfFileFilter = (req, file, cb) => {
+  const isPdfMime = file.mimetype === "application/pdf";
+  const isPdfExt = /\.pdf$/i.test(file.originalname || "");
+
+  if (isPdfMime && isPdfExt) {
+    return cb(null, true);
+  }
+
+  return cb(
+    new AppError("Only PDF files are allowed for resumes.", {
+      statusCode: 400,
+      code: "INVALID_FILE_TYPE",
+      fields: {
+        [file.fieldname || "resume"]: "Only PDF (.pdf) files are allowed.",
+      },
+    })
+  );
+};
+
+const createUploader = (folder, fileFilter = imageFileFilter, maxBytes = MAX_FILE_SIZE_BYTES) =>
   multer({
     storage: createStorage(folder),
-    limits: { fileSize: MAX_FILE_SIZE_BYTES },
-    fileFilter: imageFileFilter,
+    limits: { fileSize: maxBytes },
+    fileFilter,
   });
 
 const profileUploader = createUploader("profiles").fields([
@@ -91,6 +115,30 @@ const galleryUploader = createUploader("images").fields([
   { name: "images", maxCount: MAX_GALLERY_FILES },
   { name: "image", maxCount: MAX_GALLERY_FILES },
 ]);
+
+const resumeUploader = createUploader(
+  "resumes",
+  pdfFileFilter,
+  10 * 1024 * 1024
+).fields([
+  { name: "resume", maxCount: 1 },
+  { name: "file", maxCount: 1 },
+]);
+
+/**
+ * Middleware to parse a single PDF resume from `resume` or `file`.
+ */
+const handleResumeUpload = (req, res, next) => {
+  resumeUploader(req, res, (err) => {
+    if (err) return next(err);
+
+    const file = req.files?.resume?.[0] || req.files?.file?.[0] || req.file || null;
+    if (file) {
+      req.file = file;
+    }
+    return next();
+  });
+};
 
 /**
  * Middleware to parse a single profile picture from `profileImage` or `image`.
@@ -237,6 +285,7 @@ module.exports = {
   uploadProfilePicture: handleProfileUpload(false),
   uploadOptionalProfilePicture: handleProfileUpload(true),
   uploadGalleryImages: handleGalleryUpload,
+  uploadResume: handleResumeUpload,
   saveUploadedFile,
   cleanupUnsavedFiles,
   deleteStoredImage,
