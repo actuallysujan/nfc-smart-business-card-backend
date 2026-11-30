@@ -28,6 +28,40 @@
 
 ---
 
+## Response Format
+
+Every JSON endpoint uses one consistent response envelope:
+
+**Success (`200` / `201`):**
+```json
+{
+  "success": true,
+  "message": "Profile retrieved successfully",
+  "data": { ... },
+  "error": null
+}
+```
+
+**Error (`400`, `401`, `403`, `404`, `409`, `422`, `500`):**
+```json
+{
+  "success": false,
+  "data": null,
+  "error": {
+    "code": "EMAIL_ALREADY_REGISTERED",
+    "message": "Email already registered.",
+    "fields": {
+      "email": "Email already registered."
+    }
+  }
+}
+```
+- `error.code`: Stable machine-readable string for frontend switching (`VALIDATION_ERROR`, `EMAIL_ALREADY_REGISTERED`, `INVALID_CREDENTIALS`, `TOKEN_EXPIRED`, `FORBIDDEN_RESOURCE_ACCESS`, `USER_NOT_FOUND`, etc.).
+- `error.message`: Human-friendly message safe to display directly in UI toasts/alerts.
+- `error.fields`: Present on field/validation errors so forms can highlight exact inputs.
+
+---
+
 ## Complete API Listing
 
 All API routes are mounted under `/api/v1/auth` and `/api/v1/media` (plus `/uploads` for legacy static files).

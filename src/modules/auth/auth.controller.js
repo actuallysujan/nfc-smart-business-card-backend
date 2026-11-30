@@ -1,5 +1,5 @@
 const authService = require("./auth.service");
-const logger = require("../../config/logger");
+const { AppError, sendSuccess } = require("../../utils/apiResponse");
 
 const formatProfileResponse = (user) => ({
   userId: user.userId || user._id,
@@ -28,208 +28,220 @@ const formatBasicUser = (user) => ({
   role: user.role,
 });
 
-///Logger==>>>
-exports.login = async (req, res) => {
-  try {
-    logger.info("Login attempt", { email: req.body.email });
-
-    res.status(200).json({ message: "Login success" });
-  } catch (error) {
-    logger.error("Login failed", error);
-    res.status(500).json({ message: "Server error" });
-  }
-};
 /* ================= PUBLIC ================= */
-const login = async (req, res) => {
+const login = async (req, res, next) => {
   try {
     const result = await authService.login(req.body);
-    res.json({
+    return sendSuccess(res, {
       message: "Login successful",
-      token: result.token,
-      user: formatBasicUser(result.user),
+      data: {
+        token: result.token,
+        user: formatBasicUser(result.user),
+      },
     });
   } catch (error) {
-    res.status(401).json({ message: error.message });
+    return next(error);
   }
 };
 
-const registerSuperAdmin = async (req, res) => {
+const registerSuperAdmin = async (req, res, next) => {
   try {
     const user = await authService.registerSuperAdmin(req.body);
-    res.status(201).json({
+    return sendSuccess(res, {
+      statusCode: 201,
       message: "Super admin created successfully",
-      user: formatBasicUser(user),
+      data: { user: formatBasicUser(user) },
     });
   } catch (error) {
-    res.status(400).json({ message: error.message });
+    return next(error);
+  }
+};
+
+const getPublicUserProfile = async (req, res, next) => {
+  try {
+    const user = await authService.getPublicUserProfile(req.params.userId);
+    return sendSuccess(res, {
+      message: "Public profile retrieved successfully",
+      data: { user },
+    });
+  } catch (error) {
+    return next(error);
   }
 };
 
 /* ================= PROTECTED (SUPER_ADMIN ONLY) ================= */
 
-const registerUser = async (req, res) => {
+const registerUser = async (req, res, next) => {
   try {
     const user = await authService.registerUser(req.body, req.user._id);
-    res.status(201).json({
+    return sendSuccess(res, {
+      statusCode: 201,
       message: "User registered successfully",
-      user: formatBasicUser(user),
+      data: { user: formatBasicUser(user) },
     });
   } catch (error) {
-    res.status(400).json({ message: error.message });
+    return next(error);
   }
 };
 
-const promoteToAdmin = async (req, res) => {
+const promoteToAdmin = async (req, res, next) => {
   try {
     const user = await authService.promoteToAdmin(req.params.userId);
-    res.json({
+    return sendSuccess(res, {
       message: "User promoted to ADMIN successfully",
-      user: formatBasicUser(user),
+      data: { user: formatBasicUser(user) },
     });
   } catch (error) {
-    res.status(400).json({ message: error.message });
+    return next(error);
   }
 };
 
-const demoteToUser = async (req, res) => {
+const demoteToUser = async (req, res, next) => {
   try {
     const user = await authService.demoteToUser(req.params.userId);
-    res.json({
+    return sendSuccess(res, {
       message: "User demoted to USER successfully",
-      user: formatBasicUser(user),
+      data: { user: formatBasicUser(user) },
     });
   } catch (error) {
-    res.status(400).json({ message: error.message });
+    return next(error);
   }
 };
 
 /* ================= PROTECTED (SUPER_ADMIN & ADMIN) ================= */
 
-const getAllUsers = async (req, res) => {
+const getAllUsers = async (req, res, next) => {
   try {
     const users = await authService.getAllUsers();
-
-    res.status(200).json({
+    return sendSuccess(res, {
       message: "Users retrieved successfully",
-      count: users.length,
-      users,
+      data: {
+        count: users.length,
+        users,
+      },
     });
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    return next(error);
   }
 };
 
-const getPublicUserProfile = async (req, res) => {
-  try {
-    const user = await authService.getPublicUserProfile(req.params.userId);
-
-    res.json({
-      message: "Public profile retrieved successfully",
-      user,
-    });
-  } catch (error) {
-    res.status(error.statusCode || 404).json({ message: error.message });
-  }
-};
-
-const getUserById = async (req, res) => {
+const getUserById = async (req, res, next) => {
   try {
     const user = await authService.getUserById(req.params.userId);
 
     if (req.user?.role === "USER") {
-      if (!user.isActive) {
-        return res.status(404).json({ message: "User not found" });
+      if (user._id.toString() !== req.user._id.toString()) {
+        throw new AppError("You can only access your own data.", {
+          statusCode: 403,
+          code: "FORBIDDEN_RESOURCE_ACCESS",
+        });
       }
-      return res.json({
+      if (!user.isActive) {
+        throw new AppError("User not found.", {
+          statusCode: 404,
+          code: "USER_NOT_FOUND",
+        });
+      }
+      return sendSuccess(res, {
         message: "User retrieved successfully",
-        user: authService.formatPublicProfile(user),
+        data: { user: formatProfileResponse(user) },
       });
     }
 
-    res.json({
+    return sendSuccess(res, {
       message: "User retrieved successfully",
-      user,
+      data: { user },
     });
   } catch (error) {
-    res.status(error.statusCode || 404).json({ message: error.message });
+    return next(error);
   }
 };
 
-const deactivateUser = async (req, res) => {
+const deactivateUser = async (req, res, next) => {
   try {
-    const user = await authService.deactivateUser(req.params.userId, req.user._id);
-    res.json({
+    const user = await authService.deactivateUser(req.params.userId, req.user);
+    return sendSuccess(res, {
       message: "User deactivated successfully",
-      user: {
-        userId: user.userId || user._id,
-        name: user.name,
-        email: user.email,
-        isActive: user.isActive,
+      data: {
+        user: {
+          userId: user.userId || user._id,
+          name: user.name,
+          email: user.email,
+          isActive: user.isActive,
+        },
       },
     });
   } catch (error) {
-    res.status(error.statusCode || 400).json({ message: error.message });
+    return next(error);
   }
 };
 
-const activateUser = async (req, res) => {
+const activateUser = async (req, res, next) => {
   try {
     const user = await authService.activateUser(req.params.userId);
-    res.json({
+    return sendSuccess(res, {
       message: "User activated successfully",
-      user: {
-        userId: user.userId || user._id,
-        name: user.name,
-        email: user.email,
-        isActive: user.isActive,
+      data: {
+        user: {
+          userId: user.userId || user._id,
+          name: user.name,
+          email: user.email,
+          isActive: user.isActive,
+        },
       },
     });
   } catch (error) {
-    res.status(error.statusCode || 400).json({ message: error.message });
+    return next(error);
   }
 };
 
-const deleteUser = async (req, res) => {
+const deleteUser = async (req, res, next) => {
   try {
-    const user = await authService.deleteUser(req.params.userId, req.user._id);
-    res.json({
+    const user = await authService.deleteUser(req.params.userId, req.user);
+    return sendSuccess(res, {
       message: "User deleted permanently",
-      deletedUser: {
-        userId: user.userId || user._id,
-        name: user.name,
-        email: user.email,
+      data: {
+        deletedUser: {
+          userId: user.userId || user._id,
+          name: user.name,
+          email: user.email,
+        },
       },
     });
   } catch (error) {
-    res.status(error.statusCode || 400).json({ message: error.message });
+    return next(error);
   }
 };
 
 /* ================= PROTECTED (ALL AUTHENTICATED USERS) ================= */
 
-const getOwnProfile = async (req, res) => {
+const getOwnProfile = async (req, res, next) => {
   try {
     const user = await authService.getUserById(req.user._id);
-
-    res.json({
+    return sendSuccess(res, {
       message: "Profile retrieved successfully",
-      user: formatProfileResponse(user),
+      data: { user: formatProfileResponse(user) },
     });
   } catch (error) {
-    res.status(404).json({ message: error.message });
+    return next(error);
   }
 };
 
-const updateOwnProfile = async (req, res) => {
+const updateOwnProfile = async (req, res, next) => {
   try {
-    // Check if user is authenticated
     if (!req.user || !req.user._id) {
-      return res.status(401).json({ message: "User not authenticated" });
+      throw new AppError("User not authenticated.", {
+        statusCode: 401,
+        code: "UNAUTHORIZED",
+      });
     }
 
     const hasBody = req.body && Object.keys(req.body).length > 0;
     if (!hasBody && !req.file) {
-      return res.status(400).json({ message: "No data provided" });
+      throw new AppError("Please provide at least one field or file to update.", {
+        statusCode: 400,
+        code: "NO_DATA_PROVIDED",
+      });
     }
 
     const user = await authService.updateOwnProfile(
@@ -237,56 +249,62 @@ const updateOwnProfile = async (req, res) => {
       req.body,
       req.file
     );
-    res.json({
+    return sendSuccess(res, {
       message: "Profile updated successfully",
-      user: formatProfileResponse(user),
+      data: { user: formatProfileResponse(user) },
     });
   } catch (error) {
-    res.status(400).json({ message: error.message });
+    return next(error);
   }
 };
 
-const uploadProfilePicture = async (req, res) => {
+const uploadProfilePicture = async (req, res, next) => {
   try {
     const user = await authService.updateProfilePicture(req.user._id, req.file);
-    res.json({
+    return sendSuccess(res, {
       message: "Profile picture updated successfully",
-      profileImage: user.profileImage,
-      user: formatProfileResponse(user),
+      data: {
+        profileImage: user.profileImage,
+        user: formatProfileResponse(user),
+      },
     });
   } catch (error) {
-    res.status(400).json({ message: error.message });
+    return next(error);
   }
 };
 
-const deleteProfilePicture = async (req, res) => {
+const deleteProfilePicture = async (req, res, next) => {
   try {
     const user = await authService.deleteProfilePicture(req.user._id);
-    res.json({
+    return sendSuccess(res, {
       message: "Profile picture removed successfully",
-      profileImage: "",
-      user: formatProfileResponse(user),
+      data: {
+        profileImage: "",
+        user: formatProfileResponse(user),
+      },
     });
   } catch (error) {
-    res.status(400).json({ message: error.message });
+    return next(error);
   }
 };
 
-const getOwnImages = async (req, res) => {
+const getOwnImages = async (req, res, next) => {
   try {
     const result = await authService.getOwnImages(req.user._id);
-    res.json({
+    return sendSuccess(res, {
       message: "Images retrieved successfully",
-      profileImage: result.profileImage,
-      count: result.images.length,
-      images: result.images,
+      data: {
+        profileImage: result.profileImage,
+        count: result.images.length,
+        images: result.images,
+      },
     });
   } catch (error) {
-    res.status(404).json({ message: error.message });
+    return next(error);
   }
 };
 
-const uploadImages = async (req, res) => {
+const uploadImages = async (req, res, next) => {
   try {
     const captionsInput = req.body?.captions ?? req.body?.caption;
     const result = await authService.addImages(
@@ -294,56 +312,60 @@ const uploadImages = async (req, res) => {
       req.uploadedImages,
       captionsInput
     );
-    res.status(201).json({
+    return sendSuccess(res, {
+      statusCode: 201,
       message: "Images uploaded successfully",
-      count: result.images.length,
-      images: result.images,
+      data: {
+        count: result.images.length,
+        images: result.images,
+      },
     });
   } catch (error) {
-    res.status(400).json({ message: error.message });
+    return next(error);
   }
 };
 
-const updateImageCaption = async (req, res) => {
+const updateImageCaption = async (req, res, next) => {
   try {
     const images = await authService.updateImageCaption(
       req.user._id,
       req.params.imageId,
       req.body?.caption
     );
-    res.json({
+    return sendSuccess(res, {
       message: "Image caption updated successfully",
-      images,
+      data: { images },
     });
   } catch (error) {
-    const status = error.message === "Image not found" ? 404 : 400;
-    res.status(status).json({ message: error.message });
+    return next(error);
   }
 };
 
-const deleteImage = async (req, res) => {
+const deleteImage = async (req, res, next) => {
   try {
     const images = await authService.deleteImage(
       req.user._id,
       req.params.imageId
     );
-    res.json({
+    return sendSuccess(res, {
       message: "Image deleted successfully",
-      images,
+      data: { images },
     });
   } catch (error) {
-    const status = error.statusCode || (error.message === "Image not found" ? 404 : 400);
-    res.status(status).json({ message: error.message });
+    return next(error);
   }
 };
 
 /* ================= ADMIN / SUPER_ADMIN TARGET USER PROFILE & IMAGES ================= */
 
-const updateUserProfile = async (req, res) => {
+const updateUserProfile = async (req, res, next) => {
   try {
     const hasBody = req.body && Object.keys(req.body).length > 0;
     if (!hasBody && !req.file) {
-      return res.status(400).json({ message: "No data provided" });
+      throw new AppError("Please provide at least one field or file to update.", {
+        statusCode: 400,
+        code: "NO_DATA_PROVIDED",
+      });
     }
 
     const user = await authService.updateUserProfileByAdmin(
@@ -352,49 +374,53 @@ const updateUserProfile = async (req, res) => {
       req.file,
       req.user
     );
-    res.json({
+    return sendSuccess(res, {
       message: "User profile updated successfully",
-      user: formatProfileResponse(user),
+      data: { user: formatProfileResponse(user) },
     });
   } catch (error) {
-    res.status(error.statusCode || 400).json({ message: error.message });
+    return next(error);
   }
 };
 
-const uploadUserProfilePicture = async (req, res) => {
+const uploadUserProfilePicture = async (req, res, next) => {
   try {
     const user = await authService.updateUserPictureByAdmin(
       req.params.userId,
       req.file,
       req.user
     );
-    res.json({
+    return sendSuccess(res, {
       message: "User profile picture updated successfully",
-      profileImage: user.profileImage,
-      user: formatProfileResponse(user),
+      data: {
+        profileImage: user.profileImage,
+        user: formatProfileResponse(user),
+      },
     });
   } catch (error) {
-    res.status(error.statusCode || 400).json({ message: error.message });
+    return next(error);
   }
 };
 
-const deleteUserProfilePicture = async (req, res) => {
+const deleteUserProfilePicture = async (req, res, next) => {
   try {
     const user = await authService.deleteUserPictureByAdmin(
       req.params.userId,
       req.user
     );
-    res.json({
+    return sendSuccess(res, {
       message: "User profile picture removed successfully",
-      profileImage: "",
-      user: formatProfileResponse(user),
+      data: {
+        profileImage: "",
+        user: formatProfileResponse(user),
+      },
     });
   } catch (error) {
-    res.status(error.statusCode || 400).json({ message: error.message });
+    return next(error);
   }
 };
 
-const uploadUserImages = async (req, res) => {
+const uploadUserImages = async (req, res, next) => {
   try {
     const captionsInput = req.body?.captions ?? req.body?.caption;
     const result = await authService.addUserImagesByAdmin(
@@ -403,17 +429,20 @@ const uploadUserImages = async (req, res) => {
       captionsInput,
       req.user
     );
-    res.status(201).json({
+    return sendSuccess(res, {
+      statusCode: 201,
       message: "User images uploaded successfully",
-      count: result.images.length,
-      images: result.images,
+      data: {
+        count: result.images.length,
+        images: result.images,
+      },
     });
   } catch (error) {
-    res.status(error.statusCode || 400).json({ message: error.message });
+    return next(error);
   }
 };
 
-const updateUserImageCaption = async (req, res) => {
+const updateUserImageCaption = async (req, res, next) => {
   try {
     const images = await authService.updateUserImageCaptionByAdmin(
       req.params.userId,
@@ -421,28 +450,28 @@ const updateUserImageCaption = async (req, res) => {
       req.body?.caption,
       req.user
     );
-    res.json({
+    return sendSuccess(res, {
       message: "User image caption updated successfully",
-      images,
+      data: { images },
     });
   } catch (error) {
-    res.status(error.statusCode || 400).json({ message: error.message });
+    return next(error);
   }
 };
 
-const deleteUserImage = async (req, res) => {
+const deleteUserImage = async (req, res, next) => {
   try {
     const images = await authService.deleteUserImageByAdmin(
       req.params.userId,
       req.params.imageId,
       req.user
     );
-    res.json({
+    return sendSuccess(res, {
       message: "User image deleted successfully",
-      images,
+      data: { images },
     });
   } catch (error) {
-    res.status(error.statusCode || 400).json({ message: error.message });
+    return next(error);
   }
 };
 

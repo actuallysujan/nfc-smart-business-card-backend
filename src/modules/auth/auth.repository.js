@@ -3,10 +3,19 @@ const User = require("../../models/user.model");
 const { getNextUserId, isCustomUserId } = require("../../utils/userId");
 
 const findByEmail = (email) => {
-  return User.findOne({ email });
+  if (typeof email !== "string") return Promise.resolve(null);
+  const normalized = email.trim().toLowerCase();
+  if (!normalized) return Promise.resolve(null);
+  return User.findOne({ email: normalized });
 };
 
 const findById = (id) => {
+  if (
+    !(id instanceof mongoose.Types.ObjectId) &&
+    !(typeof id === "string" && mongoose.Types.ObjectId.isValid(id))
+  ) {
+    return Promise.resolve(null);
+  }
   return User.findById(id)
     .select("-password")
     .populate("createdBy", "name email userId");
@@ -18,7 +27,10 @@ const findByUserIdentifier = (identifier) => {
       .select("-password")
       .populate("createdBy", "name email userId");
   }
-  if (mongoose.Types.ObjectId.isValid(identifier)) {
+  if (
+    identifier instanceof mongoose.Types.ObjectId ||
+    (typeof identifier === "string" && mongoose.Types.ObjectId.isValid(identifier))
+  ) {
     return findById(identifier);
   }
   return Promise.resolve(null);

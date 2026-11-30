@@ -94,14 +94,15 @@
                 "exec": [
                   "if (pm.response.code === 200) {",
                   "  const jsonData = pm.response.json();",
-                  "  if (jsonData.token) {",
-                  "    pm.collectionVariables.set(\"token\", jsonData.token);",
+                  "  const payload = jsonData.data || jsonData;",
+                  "  if (payload.token) {",
+                  "    pm.collectionVariables.set(\"token\", payload.token);",
                   "    if (pm.environment && pm.environment.name) {",
-                  "      pm.environment.set(\"token\", jsonData.token);",
+                  "      pm.environment.set(\"token\", payload.token);",
                   "    }",
                   "  }",
-                  "  if (jsonData.user && jsonData.user.userId) {",
-                  "    pm.collectionVariables.set(\"userId\", jsonData.user.userId);",
+                  "  if (payload.user && payload.user.userId) {",
+                  "    pm.collectionVariables.set(\"userId\", payload.user.userId);",
                   "  }",
                   "}"
                 ],
@@ -301,8 +302,9 @@
                 "exec": [
                   "if (pm.response.code === 200) {",
                   "  const jsonData = pm.response.json();",
-                  "  if (jsonData.profileImage) {",
-                  "    pm.collectionVariables.set(\"imagePath\", jsonData.profileImage);",
+                  "  const payload = jsonData.data || jsonData;",
+                  "  if (payload.profileImage) {",
+                  "    pm.collectionVariables.set(\"imagePath\", payload.profileImage);",
                   "  }",
                   "}"
                 ],
@@ -405,8 +407,9 @@
                 "exec": [
                   "if (pm.response.code === 200) {",
                   "  const jsonData = pm.response.json();",
-                  "  if (Array.isArray(jsonData.images) && jsonData.images.length > 0) {",
-                  "    pm.collectionVariables.set(\"imageId\", jsonData.images[0]._id);",
+                  "  const payload = jsonData.data || jsonData;",
+                  "  if (Array.isArray(payload.images) && payload.images.length > 0) {",
+                  "    pm.collectionVariables.set(\"imageId\", payload.images[0]._id);",
                   "  }",
                   "}"
                 ],
@@ -443,8 +446,9 @@
                 "exec": [
                   "if (pm.response.code === 201) {",
                   "  const jsonData = pm.response.json();",
-                  "  if (Array.isArray(jsonData.images) && jsonData.images.length > 0) {",
-                  "    const last = jsonData.images[jsonData.images.length - 1];",
+                  "  const payload = jsonData.data || jsonData;",
+                  "  if (Array.isArray(payload.images) && payload.images.length > 0) {",
+                  "    const last = payload.images[payload.images.length - 1];",
                   "    pm.collectionVariables.set(\"imageId\", last._id);",
                   "    pm.collectionVariables.set(\"imagePath\", last.url);",
                   "  }",
@@ -938,8 +942,9 @@
                 "exec": [
                   "if (pm.response.code === 201) {",
                   "  const jsonData = pm.response.json();",
-                  "  if (jsonData.user && jsonData.user.userId) {",
-                  "    pm.collectionVariables.set(\"userId\", jsonData.user.userId);",
+                  "  const payload = jsonData.data || jsonData;",
+                  "  if (payload.user && payload.user.userId) {",
+                  "    pm.collectionVariables.set(\"userId\", payload.user.userId);",
                   "  }",
                   "}"
                 ],

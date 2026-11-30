@@ -5,6 +5,7 @@ const multer = require("multer");
 const cloudinary = require("cloudinary").v2;
 const { CloudinaryStorage } = require("multer-storage-cloudinary");
 const Media = require("../models/media.model");
+const { AppError } = require("../utils/apiResponse");
 
 const UPLOADS_ROOT = path.resolve(__dirname, "../../uploads");
 const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024; // 5MB
@@ -59,11 +60,19 @@ const imageFileFilter = (req, file, cb) => {
     return cb(null, true);
   }
 
-  const err = new Error(
-    "Only image files (jpeg, jpg, png, gif, webp) are allowed"
+  return cb(
+    new AppError(
+      "Only image files (jpeg, jpg, png, gif, webp) are allowed.",
+      {
+        statusCode: 400,
+        code: "INVALID_FILE_TYPE",
+        fields: {
+          [file.fieldname || "file"]:
+            "Only jpeg, jpg, png, gif, and webp image files are allowed.",
+        },
+      }
+    )
   );
-  err.statusCode = 400;
-  return cb(err);
 };
 
 const createUploader = (folder) =>

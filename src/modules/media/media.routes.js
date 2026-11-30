@@ -1,6 +1,7 @@
 const express = require("express");
 const mongoose = require("mongoose");
 const Media = require("../../models/media.model");
+const { sendError } = require("../../utils/apiResponse");
 
 const router = express.Router();
 
@@ -8,17 +9,19 @@ router.get("/:mediaId", async (req, res, next) => {
   try {
     const { mediaId } = req.params;
     if (!mongoose.Types.ObjectId.isValid(mediaId)) {
-      return res.status(400).json({
-        success: false,
-        message: "Invalid media ID",
+      return sendError(res, {
+        statusCode: 400,
+        code: "INVALID_MEDIA_ID",
+        message: "Invalid media ID format.",
       });
     }
 
     const media = await Media.findById(mediaId).select("data contentType");
     if (!media) {
-      return res.status(404).json({
-        success: false,
-        message: "Image not found",
+      return sendError(res, {
+        statusCode: 404,
+        code: "MEDIA_NOT_FOUND",
+        message: "Image not found.",
       });
     }
 

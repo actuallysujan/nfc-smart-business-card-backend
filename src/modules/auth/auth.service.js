@@ -8,6 +8,126 @@ const {
   deleteStoredImage,
 } = require("../../config/upload");
 const { isValidUserIdentifier } = require("../../utils/userId");
+const { canManageRole } = require("../../config/permissions.config");
+const { sanitizeText } = require("../../middlewares/sanitize.middleware");
+const { AppError } = require("../../utils/apiResponse");
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+const createServiceError = (
+  message,
+  statusCode = 400,
+  code = "BAD_REQUEST",
+  fields = null
+) => new AppError(message, { statusCode, code, fields });
+
+const throwValidationErrors = (fields, message = "Validation failed.") => {
+  throw new AppError(message, {
+    statusCode: 422,
+    code: "VALIDATION_ERROR",
+    fields,
+  });
+};
+
+const validateRegistrationInput = (
+  { name, email, password, role } = {},
+  allowedRoles = null
+) => {
+  const fields = {};
+  const cleanName = sanitizeText(name, { maxLength: 100 });
+  if (!cleanName) {
+    fields.name = "Name is required.";
+  }
+
+  let normalizedEmail = "";
+  if (typeof email !== "string" || !email.trim()) {
+    fields.email = "Email is required.";
+  } else if (!EMAIL_PATTERN.test(email.trim())) {
+    fields.email = "Please enter a valid email address.";
+  } else {
+    normalizedEmail = email.trim().toLowerCase();
+  }
+
+  if (typeof password !== "string" || !password) {
+    fields.password = "Password is required.";
+  } else if (password.length < 6) {
+    fields.password = "Password must be at least 6 characters.";
+  }
+
+  if (allowedRoles && role !== undefined && !allowedRoles.includes(role)) {
+    fields.role = `Role must be one of: ${allowedRoles.join(", ")}.`;
+  }
+
+  if (Object.keys(fields).length > 0) {
+    throwValidationErrors(fields, "Please fix the highlighted fields.");
+  }
+
+  return { cleanName, normalizedEmail, validPassword: password };
+};
+
+const sanitizeExperienceList = (items) => {
+  const fields = {};
+  const sanitized = items.map((item, idx) => {
+    if (!item || typeof item !== "object") {
+      fields[`experience.${idx}`] = "Experience entry must be an object.";
+      return null;
+    }
+    const company = sanitizeText(item.company, { maxLength: 150 });
+    const position = sanitizeText(item.position, { maxLength: 150 });
+    if (!company) fields[`experience.${idx}.company`] = "Company is required.";
+    if (!position) fields[`experience.${idx}.position`] = "Position is required.";
+    return {
+      company,
+      position,
+      ...(item.startDate !== undefined && { startDate: item.startDate }),
+      ...(item.endDate !== undefined && { endDate: item.endDate }),
+      ...(item.description !== undefined && {
+        description: sanitizeText(item.description, { maxLength: 1000 }),
+      }),
+      ...(item.isCurrent !== undefined && { isCurrent: Boolean(item.isCurrent) }),
+    };
+  });
+
+  if (Object.keys(fields).length > 0) {
+    throwValidationErrors(fields, "Please check the experience entries.");
+  }
+  return sanitized;
+};
+
+const sanitizeEducationList = (items) => {
+  const fields = {};
+  const sanitized = items.map((item, idx) => {
+    if (!item || typeof item !== "object") {
+      fields[`education.${idx}`] = "Education entry must be an object.";
+      return null;
+    }
+    const institution = sanitizeText(item.institution, { maxLength: 150 });
+    const degree = sanitizeText(item.degree, { maxLength: 150 });
+    if (!institution) {
+      fields[`education.${idx}.institution`] = "Institution is required.";
+    }
+    if (!degree) {
+      fields[`education.${idx}.degree`] = "Degree is required.";
+    }
+    return {
+      institution,
+      degree,
+      ...(item.fieldOfStudy !== undefined && {
+        fieldOfStudy: sanitizeText(item.fieldOfStudy, { maxLength: 150 }),
+      }),
+      ...(item.startDate !== undefined && { startDate: item.startDate }),
+      ...(item.endDate !== undefined && { endDate: item.endDate }),
+      ...(item.description !== undefined && {
+        description: sanitizeText(item.description, { maxLength: 1000 }),
+      }),
+    };
+  });
+
+  if (Object.keys(fields).length > 0) {
+    throwValidationErrors(fields, "Please check the education entries.");
+  }
+  return sanitized;
+};
 
 const formatImages = (images = []) =>
   images.map((img) => ({
@@ -17,17 +137,23 @@ const formatImages = (images = []) =>
     uploadedAt: img.uploadedAt,
   }));
 
-const parseArrayField = (value, fieldName) => {
+const parseArrayField = (value, fieldKey, label) => {
   let parsed = value;
   if (typeof value === "string") {
     try {
       parsed = JSON.parse(value);
     } catch {
-      throw new Error(`${fieldName} must be a valid JSON array`);
+      throwValidationErrors(
+        { [fieldKey]: `${label} must be a valid JSON array.` },
+        `Invalid ${label.toLowerCase()} format.`
+      );
     }
   }
   if (!Array.isArray(parsed)) {
-    throw new Error(`${fieldName} must be an array`);
+    throwValidationErrors(
+      { [fieldKey]: `${label} must be an array.` },
+      `Invalid ${label.toLowerCase()} format.`
+    );
   }
   return parsed;
 };
@@ -46,61 +172,125 @@ const parseCaptions = (captionsInput) => {
   return [];
 };
 
-const login = async ({ email, password }) => {
-  const user = await authRepo.findByEmail(email);
-  if (!user) throw new Error("Invalid credentials");
+const login = async ({ email, password } = {}) => {
+  const fields = {};
+  let normalizedEmail = "";
+
+  if (typeof email !== "string" || !email.trim()) {
+    fields.email = "Email is required.";
+  } else if (!EMAIL_PATTERN.test(email.trim())) {
+    fields.email = "Please enter a valid email address.";
+  } else {
+    normalizedEmail = email.trim().toLowerCase();
+  }
+
+  if (typeof password !== "string" || !password) {
+    fields.password = "Password is required.";
+  }
+
+  if (Object.keys(fields).length > 0) {
+    throwValidationErrors(fields, "Please enter your email and password.");
+  }
+
+  const user = await authRepo.findByEmail(normalizedEmail);
+  if (!user) {
+    throw createServiceError(
+      "Invalid email or password.",
+      401,
+      "INVALID_CREDENTIALS"
+    );
+  }
 
   if (!user.isActive) {
-    throw new Error("Account deactivated");
+    throw createServiceError(
+      "Your account has been deactivated.",
+      403,
+      "ACCOUNT_DEACTIVATED"
+    );
   }
 
   const isMatch = await bcrypt.compare(password, user.password);
-  if (!isMatch) throw new Error("Invalid credentials");
+  if (!isMatch) {
+    throw createServiceError(
+      "Invalid email or password.",
+      401,
+      "INVALID_CREDENTIALS"
+    );
+  }
+
+  if (!process.env.JWT_SECRET) {
+    throw createServiceError(
+      "Server authentication is not configured.",
+      500,
+      "SERVER_CONFIG_ERROR"
+    );
+  }
 
   const token = jwt.sign(
     { userId: user._id, role: user.role },
     process.env.JWT_SECRET,
-    { expiresIn: "7d" }
+    { expiresIn: "7d", algorithm: "HS256" }
   );
 
   return { token, user };
 };
 
-const registerSuperAdmin = async (data) => {
-  const existing = await authRepo.findByEmail(data.email);
-  if (existing) throw new Error("User already exists");
+const registerSuperAdmin = async (data = {}) => {
+  if (process.env.SUPER_ADMIN_SETUP_KEY) {
+    if (data.setupKey !== process.env.SUPER_ADMIN_SETUP_KEY) {
+      throw createServiceError(
+        "Invalid super admin setup key.",
+        403,
+        "INVALID_SETUP_KEY",
+        { setupKey: "Invalid setup key." }
+      );
+    }
+  }
 
-  const hashed = await bcrypt.hash(data.password, 10);
+  const { cleanName, normalizedEmail, validPassword } =
+    validateRegistrationInput(data);
+
+  const existing = await authRepo.findByEmail(normalizedEmail);
+  if (existing) {
+    throw createServiceError(
+      "Email already registered.",
+      409,
+      "EMAIL_ALREADY_REGISTERED",
+      { email: "Email already registered." }
+    );
+  }
+
+  const hashed = await bcrypt.hash(validPassword, 10);
 
   return authRepo.createUser({
-    ...data,
+    name: cleanName,
+    email: normalizedEmail,
     password: hashed,
     role: "SUPER_ADMIN",
   });
 };
 
-const registerUser = async (data, createdByUserId) => {
-  const { name, email, password, role } = data;
+const registerUser = async (data = {}, createdByUserId) => {
+  const { cleanName, normalizedEmail, validPassword } =
+    validateRegistrationInput(data, ["USER", "ADMIN"]);
 
-  if (!name || !email || !password) {
-    throw new Error("All fields are required");
+  const existing = await authRepo.findByEmail(normalizedEmail);
+  if (existing) {
+    throw createServiceError(
+      "Email already registered.",
+      409,
+      "EMAIL_ALREADY_REGISTERED",
+      { email: "Email already registered." }
+    );
   }
 
-  const allowedRoles = ["USER", "ADMIN"];
-  if (role && !allowedRoles.includes(role)) {
-    throw new Error("Invalid role. Only USER or ADMIN roles can be assigned.");
-  }
-
-  const existing = await authRepo.findByEmail(email);
-  if (existing) throw new Error("User already exists");
-
-  const hashed = await bcrypt.hash(password, 10);
+  const hashed = await bcrypt.hash(validPassword, 10);
 
   return authRepo.createUser({
-    name,
-    email,
+    name: cleanName,
+    email: normalizedEmail,
     password: hashed,
-    role: role || "USER",
+    role: data.role || "USER",
     createdBy: createdByUserId,
   });
 };
@@ -154,17 +344,17 @@ const formatPublicProfile = (user) => ({
 
 const getUserById = async (userId) => {
   if (!isValidUserIdentifier(userId)) {
-    throw createServiceError("Invalid user ID", 400);
+    throw createServiceError("Invalid user ID format.", 400, "INVALID_USER_ID");
   }
   const user = await authRepo.findByUserIdentifier(userId);
-  if (!user) throw createServiceError("User not found", 404);
+  if (!user) throw createServiceError("User not found.", 404, "USER_NOT_FOUND");
   return user;
 };
 
 const getPublicUserProfile = async (userId) => {
   const user = await getUserById(userId);
   if (!user.isActive) {
-    throw createServiceError("User not found", 404);
+    throw createServiceError("User not found.", 404, "USER_NOT_FOUND");
   }
   return formatPublicProfile(user);
 };
@@ -173,11 +363,19 @@ const promoteToAdmin = async (userId) => {
   const user = await getUserById(userId);
 
   if (user.role === "SUPER_ADMIN") {
-    throw new Error("Cannot modify super admin role");
+    throw createServiceError(
+      "Cannot modify a super admin role.",
+      403,
+      "PROTECTED_ROLE"
+    );
   }
 
   if (user.role === "ADMIN") {
-    throw new Error("User is already an admin");
+    throw createServiceError(
+      "User already has the ADMIN role.",
+      409,
+      "ROLE_ALREADY_ASSIGNED"
+    );
   }
 
   return authRepo.updateUserRole(user._id, "ADMIN");
@@ -187,25 +385,51 @@ const demoteToUser = async (userId) => {
   const user = await getUserById(userId);
 
   if (user.role === "SUPER_ADMIN") {
-    throw new Error("Cannot modify super admin role");
+    throw createServiceError(
+      "Cannot modify a super admin role.",
+      403,
+      "PROTECTED_ROLE"
+    );
   }
 
   if (user.role === "USER") {
-    throw new Error("User already has USER role");
+    throw createServiceError(
+      "User already has the USER role.",
+      409,
+      "ROLE_ALREADY_ASSIGNED"
+    );
   }
 
   return authRepo.updateUserRole(user._id, "USER");
 };
 
-const deactivateUser = async (userId, currentUserId) => {
+const deactivateUser = async (userId, currentActor) => {
   const user = await getUserById(userId);
+  const currentUserId = currentActor?._id || currentActor;
+  const actorRole = currentActor?.role;
 
   if (user.role === "SUPER_ADMIN") {
-    throw new Error("Cannot deactivate super admin account");
+    throw createServiceError(
+      "Cannot deactivate a super admin account.",
+      403,
+      "PROTECTED_ROLE"
+    );
+  }
+
+  if (actorRole && !canManageRole(actorRole, user.role)) {
+    throw createServiceError(
+      "You do not have permission to deactivate this user.",
+      403,
+      "FORBIDDEN"
+    );
   }
 
   if (user._id.toString() === currentUserId.toString()) {
-    throw new Error("Cannot deactivate your own account");
+    throw createServiceError(
+      "You cannot deactivate your own account.",
+      400,
+      "SELF_ACTION_NOT_ALLOWED"
+    );
   }
 
   return authRepo.updateUserStatus(user._id, false);
@@ -217,15 +441,33 @@ const activateUser = async (userId) => {
   return authRepo.updateUserStatus(user._id, true);
 };
 
-const deleteUser = async (userId, currentUserId) => {
+const deleteUser = async (userId, currentActor) => {
   const user = await getUserById(userId);
+  const currentUserId = currentActor?._id || currentActor;
+  const actorRole = currentActor?.role;
 
   if (user.role === "SUPER_ADMIN") {
-    throw new Error("Cannot delete super admin account");
+    throw createServiceError(
+      "Cannot delete a super admin account.",
+      403,
+      "PROTECTED_ROLE"
+    );
+  }
+
+  if (actorRole && !canManageRole(actorRole, user.role)) {
+    throw createServiceError(
+      "You do not have permission to delete this user.",
+      403,
+      "FORBIDDEN"
+    );
   }
 
   if (user._id.toString() === currentUserId.toString()) {
-    throw new Error("Cannot delete your own account");
+    throw createServiceError(
+      "You cannot delete your own account.",
+      400,
+      "SELF_ACTION_NOT_ALLOWED"
+    );
   }
 
   const deletedUser = await authRepo.deleteUser(user._id);
@@ -240,12 +482,6 @@ const deleteUser = async (userId, currentUserId) => {
   return deletedUser;
 };
 
-const createServiceError = (message, statusCode = 400) => {
-  const err = new Error(message);
-  err.statusCode = statusCode;
-  return err;
-};
-
 const cleanupUploadedFiles = async (files = []) => {
   await cleanupUnsavedFiles(files);
 };
@@ -255,11 +491,14 @@ const ensureCanEditUser = async (targetUserId, actorUser) => {
 
   if (
     actorUser &&
-    targetUser.role === "SUPER_ADMIN" &&
-    actorUser.role !== "SUPER_ADMIN" &&
-    targetUser._id.toString() !== actorUser._id.toString()
+    targetUser._id.toString() !== actorUser._id.toString() &&
+    !canManageRole(actorUser.role, targetUser.role)
   ) {
-    throw createServiceError("Cannot modify super admin profile", 403);
+    throw createServiceError(
+      "You do not have permission to modify this user profile.",
+      403,
+      "FORBIDDEN"
+    );
   }
 
   return targetUser;
@@ -283,43 +522,83 @@ const updateOwnProfile = async (
     education,
   } = data;
 
-  // Build update object with only provided fields
+  const fields = {};
   const updateData = {};
 
-  if (name !== undefined) updateData.name = name;
-  if (bio !== undefined) updateData.bio = bio;
-  if (lastName !== undefined) updateData.lastName = lastName;
-  if (mobileNumber !== undefined) updateData.mobileNumber = mobileNumber;
-  if (permanentAddress !== undefined) updateData.permanentAddress = permanentAddress;
-  if (currentPosition !== undefined) updateData.currentPosition = currentPosition;
+  if (name !== undefined) {
+    const cleanName = sanitizeText(name, { maxLength: 100 });
+    if (!cleanName) fields.name = "Name cannot be empty.";
+    else updateData.name = cleanName;
+  }
+  if (bio !== undefined) {
+    if (typeof bio !== "string") {
+      fields.bio = "Bio must be text.";
+    } else if (bio.trim().length > 500) {
+      fields.bio = "Bio must be 500 characters or fewer.";
+    } else {
+      updateData.bio = sanitizeText(bio, { maxLength: 500 });
+    }
+  }
+  if (lastName !== undefined) {
+    updateData.lastName = sanitizeText(lastName, { maxLength: 100 });
+  }
+  if (mobileNumber !== undefined) {
+    updateData.mobileNumber = sanitizeText(mobileNumber, { maxLength: 30 });
+  }
+  if (permanentAddress !== undefined) {
+    updateData.permanentAddress = sanitizeText(permanentAddress, { maxLength: 300 });
+  }
+  if (currentPosition !== undefined) {
+    updateData.currentPosition = sanitizeText(currentPosition, { maxLength: 150 });
+  }
 
   if (allowEmail && email !== undefined) {
-    const normalizedEmail = String(email).trim().toLowerCase();
-    const existingWithEmail = await authRepo.findByEmail(normalizedEmail);
+    if (typeof email !== "string" || !EMAIL_PATTERN.test(email.trim())) {
+      fields.email = "Please enter a valid email address.";
+    } else {
+      updateData.email = email.trim().toLowerCase();
+    }
+  }
+
+  if (Object.keys(fields).length > 0) {
+    if (file) await cleanupUploadedFiles([file]);
+    throwValidationErrors(fields, "Please fix the highlighted profile fields.");
+  }
+
+  if (updateData.email) {
+    const existingWithEmail = await authRepo.findByEmail(updateData.email);
     if (
       existingWithEmail &&
       existingWithEmail._id.toString() !== userId.toString()
     ) {
-      if (file) await cleanupUploadedFiles([file], "profiles");
-      throw createServiceError("Email is already in use", 400);
+      if (file) await cleanupUploadedFiles([file]);
+      throw createServiceError(
+        "Email already registered.",
+        409,
+        "EMAIL_ALREADY_REGISTERED",
+        { email: "Email already registered." }
+      );
     }
-    updateData.email = normalizedEmail;
   }
 
   if (experience !== undefined) {
     try {
-      updateData.experience = parseArrayField(experience, "Experience");
+      updateData.experience = sanitizeExperienceList(
+        parseArrayField(experience, "experience", "Experience")
+      );
     } catch (err) {
-      if (file) await cleanupUploadedFiles([file], "profiles");
+      if (file) await cleanupUploadedFiles([file]);
       throw err;
     }
   }
 
   if (education !== undefined) {
     try {
-      updateData.education = parseArrayField(education, "Education");
+      updateData.education = sanitizeEducationList(
+        parseArrayField(education, "education", "Education")
+      );
     } catch (err) {
-      if (file) await cleanupUploadedFiles([file], "profiles");
+      if (file) await cleanupUploadedFiles([file]);
       throw err;
     }
   }
@@ -332,7 +611,7 @@ const updateOwnProfile = async (
     const existingUser = await authRepo.findById(userId);
     if (!existingUser) {
       await cleanupUploadedFiles([file]);
-      throw createServiceError("User not found", 404);
+      throw createServiceError("User not found.", 404, "USER_NOT_FOUND");
     }
     uploadedProfile = await saveUploadedFile(file, "profiles", existingUser._id);
     previousProfilePublicId = existingUser.profileImagePublicId || "";
@@ -356,7 +635,7 @@ const updateOwnProfile = async (
     if (uploadedProfile) {
       await deleteStoredImage(uploadedProfile.publicId, uploadedProfile.url);
     }
-    throw createServiceError("User not found", 404);
+    throw createServiceError("User not found.", 404, "USER_NOT_FOUND");
   }
 
   if (
@@ -372,14 +651,21 @@ const updateOwnProfile = async (
 
 const updateProfilePicture = async (userId, file) => {
   if (!file) {
-    throw new Error("Profile picture file is required");
+    throw createServiceError(
+      "Please select a profile picture file to upload.",
+      400,
+      "FILE_REQUIRED",
+      { profileImage: "Profile picture file is required." }
+    );
   }
   return updateOwnProfile(userId, {}, file);
 };
 
 const deleteProfilePicture = async (userId) => {
   const existingUser = await authRepo.findById(userId);
-  if (!existingUser) throw createServiceError("User not found", 404);
+  if (!existingUser) {
+    throw createServiceError("User not found.", 404, "USER_NOT_FOUND");
+  }
 
   const previousProfilePublicId = existingUser.profileImagePublicId || "";
   const previousProfileImage = existingUser.profileImage || "";
@@ -396,7 +682,9 @@ const deleteProfilePicture = async (userId) => {
 
 const getOwnImages = async (userId) => {
   const user = await authRepo.findById(userId);
-  if (!user) throw createServiceError("User not found", 404);
+  if (!user) {
+    throw createServiceError("User not found.", 404, "USER_NOT_FOUND");
+  }
 
   return {
     profileImage: user.profileImage || "",
@@ -406,13 +694,18 @@ const getOwnImages = async (userId) => {
 
 const addImages = async (userId, files = [], captionsInput) => {
   if (!Array.isArray(files) || files.length === 0) {
-    throw new Error("At least one image file is required");
+    throw createServiceError(
+      "Please select at least one image file to upload.",
+      400,
+      "FILE_REQUIRED",
+      { images: "At least one image file is required." }
+    );
   }
 
   const existingUser = await authRepo.findById(userId);
   if (!existingUser) {
     await cleanupUploadedFiles(files);
-    throw createServiceError("User not found", 404);
+    throw createServiceError("User not found.", 404, "USER_NOT_FOUND");
   }
 
   const captions = parseCaptions(captionsInput);
@@ -423,17 +716,17 @@ const addImages = async (userId, files = [], captionsInput) => {
         "images",
         existingUser._id
       );
-      const caption =
+      const rawCaption =
         captions[index] !== undefined
-          ? String(captions[index]).trim()
+          ? String(captions[index])
           : captions.length === 1
-            ? String(captions[0]).trim()
+            ? String(captions[0])
             : "";
 
       return {
         url,
         publicId,
-        caption,
+        caption: sanitizeText(rawCaption, { maxLength: 200 }),
       };
     })
   );
@@ -452,7 +745,7 @@ const addImages = async (userId, files = [], captionsInput) => {
     await Promise.all(
       uploadedDocs.map((img) => deleteStoredImage(img.publicId, img.url))
     );
-    throw createServiceError("User not found", 404);
+    throw createServiceError("User not found.", 404, "USER_NOT_FOUND");
   }
 
   return {
@@ -463,32 +756,47 @@ const addImages = async (userId, files = [], captionsInput) => {
 
 const updateImageCaption = async (userId, imageId, caption) => {
   if (!mongoose.Types.ObjectId.isValid(imageId)) {
-    throw createServiceError("Invalid image ID", 400);
+    throw createServiceError("Invalid image ID format.", 400, "INVALID_IMAGE_ID");
   }
   if (typeof caption !== "string") {
-    throw createServiceError("Caption must be a string", 400);
+    throwValidationErrors(
+      { caption: "Caption must be a text string." },
+      "Invalid caption."
+    );
+  }
+  if (caption.trim().length > 200) {
+    throwValidationErrors(
+      { caption: "Caption must be 200 characters or fewer." },
+      "Caption is too long."
+    );
   }
 
   const user = await authRepo.updateUserImageCaption(
     userId,
     imageId,
-    caption.trim()
+    sanitizeText(caption, { maxLength: 200 })
   );
-  if (!user) throw createServiceError("Image not found", 404);
+  if (!user) {
+    throw createServiceError("Image not found.", 404, "IMAGE_NOT_FOUND");
+  }
 
   return formatImages(user.images);
 };
 
 const deleteImage = async (userId, imageId) => {
   if (!mongoose.Types.ObjectId.isValid(imageId)) {
-    throw createServiceError("Invalid image ID", 400);
+    throw createServiceError("Invalid image ID format.", 400, "INVALID_IMAGE_ID");
   }
 
   const existingUser = await authRepo.findById(userId);
-  if (!existingUser) throw createServiceError("User not found", 404);
+  if (!existingUser) {
+    throw createServiceError("User not found.", 404, "USER_NOT_FOUND");
+  }
 
   const targetImage = existingUser.images?.id(imageId);
-  if (!targetImage) throw createServiceError("Image not found", 404);
+  if (!targetImage) {
+    throw createServiceError("Image not found.", 404, "IMAGE_NOT_FOUND");
+  }
 
   const updatedUser = await authRepo.removeUserImage(userId, imageId);
   await deleteStoredImage(targetImage.publicId, targetImage.url);
