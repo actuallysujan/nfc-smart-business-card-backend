@@ -6,6 +6,7 @@ const multer = require("multer");
 const requestLogger = require("./middlewares/logger.middleware");
 
 const authRoutes = require("./modules/auth/auth.routes");
+const mediaRoutes = require("./modules/media/media.routes");
 
 const app = express();
 
@@ -30,6 +31,7 @@ app.use(requestLogger);
 
 // API versioning
 app.use("/api/v1/auth", authRoutes);
+app.use("/api/v1/media", mediaRoutes);
 
 // Static files
 app.use("/uploads", express.static(path.resolve(__dirname, "../uploads")));

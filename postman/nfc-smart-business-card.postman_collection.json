@@ -552,7 +552,7 @@
           "response": []
         },
         {
-          "name": "View Uploaded Static Image",
+          "name": "View Uploaded Image",
           "request": {
             "auth": {
               "type": "noauth"
@@ -565,7 +565,7 @@
                 "{{baseUrl}}{{imagePath}}"
               ]
             },
-            "description": "Fetches a locally stored static image using the relative URL returned by upload endpoints (e.g. `/uploads/profiles/...` or `/uploads/images/...`).\n\nNote: If Cloudinary is configured in `.env`, the upload endpoints return full `https://...` URLs directly."
+            "description": "Fetches an uploaded image stored in MongoDB using the relative URL returned by upload endpoints (e.g. `/api/v1/media/<mediaId>`).\n\nNote: If Cloudinary is configured in `.env`, the upload endpoints return full `https://...` URLs directly."
           },
           "response": []
         }

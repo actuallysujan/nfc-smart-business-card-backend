@@ -1,8 +1,10 @@
 const fs = require("fs");
 const path = require("path");
+const mongoose = require("mongoose");
 const multer = require("multer");
 const cloudinary = require("cloudinary").v2;
 const { CloudinaryStorage } = require("multer-storage-cloudinary");
+const Media = require("../models/media.model");
 
 const UPLOADS_ROOT = path.resolve(__dirname, "../../uploads");
 const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024; // 5MB
@@ -46,21 +48,7 @@ const createStorage = (folder) => {
     });
   }
 
-  const targetDir = path.join(UPLOADS_ROOT, folder);
-  fs.mkdirSync(targetDir, { recursive: true });
-
-  return multer.diskStorage({
-    destination: (req, file, cb) => {
-      fs.mkdirSync(targetDir, { recursive: true });
-      cb(null, targetDir);
-    },
-    filename: (req, file, cb) => {
-      const uniqueSuffix = `${Date.now()}-${Math.round(Math.random() * 1e9)}`;
-      const ext = path.extname(file.originalname).toLowerCase() || ".jpg";
-      const prefix = folder === "profiles" ? "profile" : "image";
-      cb(null, `${prefix}-${uniqueSuffix}${ext}`);
-    },
-  });
+  return multer.memoryStorage();
 };
 
 const imageFileFilter = (req, file, cb) => {
@@ -133,9 +121,10 @@ const handleGalleryUpload = (req, res, next) => {
 };
 
 /**
- * Normalizes a Multer/Cloudinary file object into `{ url, publicId }`.
+ * Persists an uploaded Multer file to Cloudinary (if configured) or MongoDB Media collection.
+ * Returns `{ url, publicId }`.
  */
-const extractUploadedFile = (file, folder) => {
+const saveUploadedFile = async (file, folder, uploadedBy = null) => {
   if (!file) return null;
 
   if (isCloudinaryConfigured() && /^https?:\/\//i.test(file.path || "")) {
@@ -145,28 +134,73 @@ const extractUploadedFile = (file, folder) => {
     };
   }
 
+  const media = await Media.create({
+    data: file.buffer,
+    contentType: file.mimetype || "application/octet-stream",
+    filename: file.originalname || "",
+    size: file.size || file.buffer?.length || 0,
+    folder,
+    uploadedBy,
+  });
+
   return {
-    url: `/uploads/${folder}/${file.filename}`,
-    publicId: `${folder}/${file.filename}`,
+    url: `/api/v1/media/${media._id}`,
+    publicId: `media:${media._id}`,
   };
 };
 
 /**
- * Safely deletes a previously stored image from Cloudinary or local disk.
+ * Cleans up Multer files if validation fails before service persistence (only needed for remote Cloudinary uploads).
+ */
+const cleanupUnsavedFiles = async (files = []) => {
+  if (!isCloudinaryConfigured()) return;
+
+  await Promise.all(
+    files.filter(Boolean).map((file) => {
+      if (file.filename && /^https?:\/\//i.test(file.path || "")) {
+        return deleteStoredImage(file.filename, file.path);
+      }
+      return Promise.resolve();
+    })
+  );
+};
+
+/**
+ * Safely deletes a previously stored image from MongoDB, Cloudinary, or legacy local disk.
  */
 const deleteStoredImage = async (publicId, url = "") => {
   if (!publicId && !url) return;
 
+  // MongoDB Media cleanup
+  const mediaPrefix = "/api/v1/media/";
+  const mediaId = publicId?.startsWith("media:")
+    ? publicId.slice("media:".length)
+    : url.startsWith(mediaPrefix)
+      ? url.slice(mediaPrefix.length)
+      : "";
+
+  if (mediaId) {
+    if (mongoose.Types.ObjectId.isValid(mediaId)) {
+      try {
+        await Media.findByIdAndDelete(mediaId);
+      } catch (err) {
+        console.error("MongoDB media cleanup error:", err.message);
+      }
+    }
+    return;
+  }
+
+  // Cloudinary cleanup
   if (isCloudinaryConfigured() && publicId && /^https?:\/\//i.test(url)) {
     try {
       await cloudinary.uploader.destroy(publicId);
     } catch (err) {
-      // Log and continue so DB state isn't blocked by remote cleanup failure
       console.error("Cloudinary cleanup error:", err.message);
     }
     return;
   }
 
+  // Legacy local disk cleanup
   const relativePath =
     publicId ||
     (url.startsWith("/uploads/") ? url.slice("/uploads/".length) : "");
@@ -194,6 +228,7 @@ module.exports = {
   uploadProfilePicture: handleProfileUpload(false),
   uploadOptionalProfilePicture: handleProfileUpload(true),
   uploadGalleryImages: handleGalleryUpload,
-  extractUploadedFile,
+  saveUploadedFile,
+  cleanupUnsavedFiles,
   deleteStoredImage,
 };

@@ -3,7 +3,8 @@ const jwt = require("jsonwebtoken");
 const mongoose = require("mongoose");
 const authRepo = require("./auth.repository");
 const {
-  extractUploadedFile,
+  saveUploadedFile,
+  cleanupUnsavedFiles,
   deleteStoredImage,
 } = require("../../config/upload");
 const { isValidUserIdentifier } = require("../../utils/userId");
@@ -245,13 +246,8 @@ const createServiceError = (message, statusCode = 400) => {
   return err;
 };
 
-const cleanupUploadedFiles = async (files = [], folder) => {
-  await Promise.all(
-    files.filter(Boolean).map((file) => {
-      const { publicId, url } = extractUploadedFile(file, folder);
-      return deleteStoredImage(publicId, url);
-    })
-  );
+const cleanupUploadedFiles = async (files = []) => {
+  await cleanupUnsavedFiles(files);
 };
 
 const ensureCanEditUser = async (targetUserId, actorUser) => {
@@ -333,12 +329,12 @@ const updateOwnProfile = async (
   let uploadedProfile = null;
 
   if (file) {
-    uploadedProfile = extractUploadedFile(file, "profiles");
     const existingUser = await authRepo.findById(userId);
     if (!existingUser) {
-      await deleteStoredImage(uploadedProfile.publicId, uploadedProfile.url);
+      await cleanupUploadedFiles([file]);
       throw createServiceError("User not found", 404);
     }
+    uploadedProfile = await saveUploadedFile(file, "profiles", existingUser._id);
     previousProfilePublicId = existingUser.profileImagePublicId || "";
     previousProfileImage = existingUser.profileImage || "";
     updateData.profileImage = uploadedProfile.url;
@@ -413,22 +409,34 @@ const addImages = async (userId, files = [], captionsInput) => {
     throw new Error("At least one image file is required");
   }
 
-  const captions = parseCaptions(captionsInput);
-  const uploadedDocs = files.map((file, index) => {
-    const { url, publicId } = extractUploadedFile(file, "images");
-    const caption =
-      captions[index] !== undefined
-        ? String(captions[index]).trim()
-        : captions.length === 1
-          ? String(captions[0]).trim()
-          : "";
+  const existingUser = await authRepo.findById(userId);
+  if (!existingUser) {
+    await cleanupUploadedFiles(files);
+    throw createServiceError("User not found", 404);
+  }
 
-    return {
-      url,
-      publicId,
-      caption,
-    };
-  });
+  const captions = parseCaptions(captionsInput);
+  const uploadedDocs = await Promise.all(
+    files.map(async (file, index) => {
+      const { url, publicId } = await saveUploadedFile(
+        file,
+        "images",
+        existingUser._id
+      );
+      const caption =
+        captions[index] !== undefined
+          ? String(captions[index]).trim()
+          : captions.length === 1
+            ? String(captions[0]).trim()
+            : "";
+
+      return {
+        url,
+        publicId,
+        caption,
+      };
+    })
+  );
 
   let user;
   try {

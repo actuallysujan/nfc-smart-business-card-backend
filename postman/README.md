@@ -24,13 +24,13 @@
    - The `Login` request has a test script that automatically saves the returned JWT into `{{token}}` and your ID into `{{userId}}`.
 5. Every protected request automatically sends `Authorization: Bearer {{token}}`.
 
-> **Note on Render Free Tier:** If the hosted demo API on Render has been idle, the first request may take ~30–60 seconds to wake up. Also note that on ephemeral hosts like Render, local disk uploads in `/uploads` reset on redeploy unless Cloudinary env vars (`CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`) are configured.
+> **Note on Render Free Tier:** If the hosted demo API on Render has been idle, the first request may take ~30–60 seconds to wake up. Uploaded images are stored in MongoDB (`/api/v1/media/:mediaId`) by default so they persist across Render restarts/redeploys (or in Cloudinary if `CLOUDINARY_*` env vars are configured).
 
 ---
 
 ## Complete API Listing
 
-All API routes are mounted under `/api/v1/auth` (plus `/uploads` for static files).
+All API routes are mounted under `/api/v1/auth` and `/api/v1/media` (plus `/uploads` for legacy static files).
 
 ### 1. Auth (Public)
 
@@ -101,7 +101,7 @@ Supported formats: `jpeg`, `jpg`, `png`, `gif`, `webp` (max **5MB** per file).
 | `POST` | `/api/v1/auth/profile/images` | Bearer Token | Upload 1–10 gallery images |
 | `PATCH` | `/api/v1/auth/profile/images/:imageId` | Bearer Token | Update a gallery image caption |
 | `DELETE` | `/api/v1/auth/profile/images/:imageId` | Bearer Token | Delete a gallery image and its file |
-| `GET` | `/uploads/...` | Public | Serve a locally uploaded static file (e.g. `/uploads/profiles/...`) |
+| `GET` | `/api/v1/media/:mediaId` | Public | Serve an uploaded image stored in MongoDB |
 
 #### `POST` / `PUT /api/v1/auth/profile/picture`
 - **Content-Type:** `multipart/form-data`
