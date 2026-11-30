@@ -11,6 +11,7 @@ const {
 /* ================= PUBLIC ROUTES ================= */
 router.post("/register-super-admin", authController.registerSuperAdmin);  //! This URL registers SUPER-ADMIN
 router.post("/login", authController.login);
+router.get("/public/users/:userId", authController.getPublicUserProfile);
 
 /* ================= PROTECTED ROUTES (SUPER_ADMIN ONLY) ================= */
 router.post("/register-user", protect(["SUPER_ADMIN"]), authController.registerUser);
@@ -19,7 +20,6 @@ router.patch("/users/:userId/demote", protect(["SUPER_ADMIN"]), authController.d
 
 /* ================= PROTECTED ROUTES (SUPER_ADMIN & ADMIN) ================= */
 router.get("/users", protect(["SUPER_ADMIN", "ADMIN"]), authController.getAllUsers);
-router.get("/users/:userId", protect(["SUPER_ADMIN", "ADMIN"]), authController.getUserById);
 router.put("/users/:userId", protect(["SUPER_ADMIN", "ADMIN"]), uploadOptionalProfilePicture, authController.updateUserProfile);
 router.post("/users/:userId/picture", protect(["SUPER_ADMIN", "ADMIN"]), uploadProfilePicture, authController.uploadUserProfilePicture);
 router.put("/users/:userId/picture", protect(["SUPER_ADMIN", "ADMIN"]), uploadProfilePicture, authController.uploadUserProfilePicture);
@@ -32,6 +32,7 @@ router.patch("/users/:userId/activate", protect(["SUPER_ADMIN", "ADMIN"]), authC
 router.delete("/users/:userId", protect(["SUPER_ADMIN", "ADMIN"]), authController.deleteUser);
 
 /* ================= PROTECTED ROUTES (ALL AUTHENTICATED USERS) ================= */
+router.get("/users/:userId", protect(), authController.getUserById);
 router.get("/profile", protect(), authController.getOwnProfile);
 router.put("/profile", protect(), uploadOptionalProfilePicture, authController.updateOwnProfile);
 

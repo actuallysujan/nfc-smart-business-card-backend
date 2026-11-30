@@ -131,10 +131,37 @@ const getAllUsers = async () => {
   return formattedUsers;
 };
 
+const formatPublicProfile = (user) => ({
+  userId: user._id,
+  name: user.name,
+  fullName: user.name,
+  lastName: user.lastName || "",
+  email: user.email,
+  bio: user.bio || "",
+  mobileNumber: user.mobileNumber || "",
+  permanentAddress: user.permanentAddress || "",
+  profileImage: user.profileImage || "",
+  images: formatImages(user.images),
+  currentPosition: user.currentPosition || "",
+  experience: user.experience || [],
+  education: user.education || [],
+});
+
 const getUserById = async (userId) => {
+  if (!mongoose.Types.ObjectId.isValid(userId)) {
+    throw createServiceError("Invalid user ID", 400);
+  }
   const user = await authRepo.findById(userId);
-  if (!user) throw new Error("User not found");
+  if (!user) throw createServiceError("User not found", 404);
   return user;
+};
+
+const getPublicUserProfile = async (userId) => {
+  const user = await getUserById(userId);
+  if (!user.isActive) {
+    throw createServiceError("User not found", 404);
+  }
+  return formatPublicProfile(user);
 };
 
 const promoteToAdmin = async (userId) => {
@@ -541,6 +568,8 @@ module.exports = {
   registerUser,
   getAllUsers,
   getUserById,
+  getPublicUserProfile,
+  formatPublicProfile,
   promoteToAdmin,
   demoteToUser,
   deactivateUser,

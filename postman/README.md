@@ -9,7 +9,7 @@
 
 | File | Purpose |
 | --- | --- |
-| `nfc-smart-business-card.postman_collection.json` | Full Postman v2.1 collection with 28 requests covering all API routes, sample bodies, and auto-token test scripts |
+| `nfc-smart-business-card.postman_collection.json` | Full Postman v2.1 collection with 29 requests covering all API routes, sample bodies, and auto-token test scripts |
 | `nfc-smart-business-card.prod.postman_environment.json` | Environment configured for `https://nfc-smart-business-card-backend.onrender.com` |
 | `nfc-smart-business-card.local.postman_environment.json` | Environment configured for `http://localhost:5000` |
 
@@ -38,6 +38,7 @@ All API routes are mounted under `/api/v1/auth` (plus `/uploads` for static file
 | --- | --- | --- | --- |
 | `POST` | `/api/v1/auth/register-super-admin` | Public | Create a `SUPER_ADMIN` account |
 | `POST` | `/api/v1/auth/login` | Public | Authenticate and receive a 7-day JWT |
+| `GET` | `/api/v1/auth/public/users/:userId` | Public | View an active user's public NFC portfolio (no token required) |
 
 #### `POST /api/v1/auth/register-super-admin`
 - **Content-Type:** `application/json`
@@ -131,7 +132,7 @@ Supported formats: `jpeg`, `jpg`, `png`, `gif`, `webp` (max **5MB** per file).
 | Method | Endpoint | Auth | Description |
 | --- | --- | --- | --- |
 | `GET` | `/api/v1/auth/users` | `SUPER_ADMIN`, `ADMIN` | List all users (newest first) |
-| `GET` | `/api/v1/auth/users/:userId` | `SUPER_ADMIN`, `ADMIN` | Get a user by ID |
+| `GET` | `/api/v1/auth/users/:userId` | Any authenticated user | Get a user by ID (`USER` gets public profile fields; `ADMIN`/`SUPER_ADMIN` get full details) |
 | `PUT` | `/api/v1/auth/users/:userId` | `SUPER_ADMIN`, `ADMIN` | Update a user's profile (JSON or `form-data` with optional `profileImage`) |
 | `POST` / `PUT` | `/api/v1/auth/users/:userId/picture` | `SUPER_ADMIN`, `ADMIN` | Upload or replace a user's profile picture |
 | `DELETE` | `/api/v1/auth/users/:userId/picture` | `SUPER_ADMIN`, `ADMIN` | Remove a user's profile picture |

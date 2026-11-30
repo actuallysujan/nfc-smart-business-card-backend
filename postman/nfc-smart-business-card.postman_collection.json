@@ -144,6 +144,32 @@
             "description": "Authenticates a user and returns a 7-day JWT `token`.\n\nAutomatically saves `token` and `userId` into Postman variables on HTTP 200.\n\n**Auth:** Public\n\n**Body Keys (`application/json`):**\n- `email` (string, required)\n- `password` (string, required)"
           },
           "response": []
+        },
+        {
+          "name": "Get Public User Portfolio (No Auth)",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/public/users/{{userId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "public",
+                "users",
+                "{{userId}}"
+              ]
+            },
+            "description": "Public NFC card / portfolio endpoint. Fetches an active user's public profile (`name`, `fullName`, `lastName`, `email`, `bio`, `mobileNumber`, `permanentAddress`, `profileImage`, `images`, `currentPosition`, `experience`, `education`) **without requiring a Bearer token**.\n\n**Auth:** Public (No token required)\n\n**Path Params:**\n- `userId` — Target user's MongoDB ObjectId"
+          },
+          "response": []
         }
       ]
     },
@@ -588,7 +614,7 @@
                 "{{userId}}"
               ]
             },
-            "description": "Retrieves a single user by `userId` (excluding password).\n\n**Auth:** Bearer Token (`SUPER_ADMIN` or `ADMIN`)\n\n**Path Params:**\n- `userId` — Target user's MongoDB ObjectId"
+            "description": "Retrieves a user by `userId`.\n- `USER` receives sanitized public profile fields for active users.\n- `ADMIN` / `SUPER_ADMIN` receive full user details (excluding password).\n\n**Auth:** Bearer Token (any authenticated user)\n\n**Path Params:**\n- `userId` — Target user's MongoDB ObjectId"
           },
           "response": []
         },

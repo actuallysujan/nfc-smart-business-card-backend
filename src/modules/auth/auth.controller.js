@@ -137,16 +137,39 @@ const getAllUsers = async (req, res) => {
   }
 };
 
+const getPublicUserProfile = async (req, res) => {
+  try {
+    const user = await authService.getPublicUserProfile(req.params.userId);
+
+    res.json({
+      message: "Public profile retrieved successfully",
+      user,
+    });
+  } catch (error) {
+    res.status(error.statusCode || 404).json({ message: error.message });
+  }
+};
+
 const getUserById = async (req, res) => {
   try {
     const user = await authService.getUserById(req.params.userId);
+
+    if (req.user?.role === "USER") {
+      if (!user.isActive) {
+        return res.status(404).json({ message: "User not found" });
+      }
+      return res.json({
+        message: "User retrieved successfully",
+        user: authService.formatPublicProfile(user),
+      });
+    }
 
     res.json({
       message: "User retrieved successfully",
       user,
     });
   } catch (error) {
-    res.status(404).json({ message: error.message });
+    res.status(error.statusCode || 404).json({ message: error.message });
   }
 };
 
@@ -445,6 +468,7 @@ module.exports = {
   // Public
   login,
   registerSuperAdmin,
+  getPublicUserProfile,
 
   // Super Admin only
   registerUser,
