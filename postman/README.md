@@ -143,7 +143,7 @@ Supported formats: `jpeg`, `jpg`, `png`, `gif`, `webp` (max **5MB** per file).
 | `PATCH` | `/api/v1/auth/users/:userId/activate` | `SUPER_ADMIN`, `ADMIN` | Activate a user (`isActive: true`) |
 | `DELETE` | `/api/v1/auth/users/:userId` | `SUPER_ADMIN`, `ADMIN` | Permanently delete a user and their images |
 
-- **Path Params:** `userId` *(target user's MongoDB ObjectId)*, `imageId` *(image subdocument ObjectId for image caption/delete routes)*.
+- **Path Params:** `userId` *(sequential ID like `uid_001` or MongoDB ObjectId)*, `imageId` *(image subdocument ObjectId for image caption/delete routes)*.
 - **Notes:** `PUT /api/v1/auth/users/:userId` accepts all profile keys from `PUT /api/v1/auth/profile` plus `email`. `ADMIN` users cannot modify `SUPER_ADMIN` profiles.
 
 ---
@@ -165,5 +165,5 @@ Supported formats: `jpeg`, `jpg`, `png`, `gif`, `webp` (max **5MB** per file).
   - `role` *(string, optional)* — `"USER"` (default) or `"ADMIN"`
 
 #### `PATCH /api/v1/auth/users/:userId/promote` & `.../demote`
-- **Path Params:** `userId` *(MongoDB ObjectId of the target user)*
+- **Path Params:** `userId` *(sequential ID like `uid_001` or MongoDB ObjectId of the target user)*
 - **Body:** None.

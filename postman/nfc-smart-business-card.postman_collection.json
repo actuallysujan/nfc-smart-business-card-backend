@@ -28,7 +28,7 @@
     },
     {
       "key": "userId",
-      "value": "",
+      "value": "uid_001",
       "type": "string"
     },
     {
@@ -167,7 +167,7 @@
                 "{{userId}}"
               ]
             },
-            "description": "Public NFC card / portfolio endpoint. Fetches an active user's public profile (`name`, `fullName`, `lastName`, `email`, `bio`, `mobileNumber`, `permanentAddress`, `profileImage`, `images`, `currentPosition`, `experience`, `education`) **without requiring a Bearer token**.\n\n**Auth:** Public (No token required)\n\n**Path Params:**\n- `userId` — Target user's MongoDB ObjectId"
+            "description": "Public NFC card / portfolio endpoint. Fetches an active user's public profile (`name`, `fullName`, `lastName`, `email`, `bio`, `mobileNumber`, `permanentAddress`, `profileImage`, `images`, `currentPosition`, `experience`, `education`) **without requiring a Bearer token**.\n\n**Auth:** Public (No token required)\n\n**Path Params:**\n- `userId` — Sequential user ID (e.g. `uid_001`) or MongoDB ObjectId"
           },
           "response": []
         }

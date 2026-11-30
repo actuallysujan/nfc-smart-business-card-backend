@@ -6,6 +6,7 @@ const {
   extractUploadedFile,
   deleteStoredImage,
 } = require("../../config/upload");
+const { isValidUserIdentifier } = require("../../utils/userId");
 
 const formatImages = (images = []) =>
   images.map((img) => ({
@@ -107,7 +108,9 @@ const getAllUsers = async () => {
   const users = await authRepo.findAllUsers();
 
   const formattedUsers = users.map(user => ({
-    id: user._id,
+    id: user.userId || user._id,
+    userId: user.userId || user._id,
+    _id: user._id,
     name: user.name,
     lastName: user.lastName || "",
     email: user.email,
@@ -123,6 +126,7 @@ const getAllUsers = async () => {
     experience: user.experience || [],
     education: user.education || [],
     createdBy: user.createdBy ? {
+      userId: user.createdBy.userId || user.createdBy._id,
       name: user.createdBy.name,
       email: user.createdBy.email
     } : null,
@@ -132,7 +136,7 @@ const getAllUsers = async () => {
 };
 
 const formatPublicProfile = (user) => ({
-  userId: user._id,
+  userId: user.userId || user._id,
   name: user.name,
   fullName: user.name,
   lastName: user.lastName || "",
@@ -148,10 +152,10 @@ const formatPublicProfile = (user) => ({
 });
 
 const getUserById = async (userId) => {
-  if (!mongoose.Types.ObjectId.isValid(userId)) {
+  if (!isValidUserIdentifier(userId)) {
     throw createServiceError("Invalid user ID", 400);
   }
-  const user = await authRepo.findById(userId);
+  const user = await authRepo.findByUserIdentifier(userId);
   if (!user) throw createServiceError("User not found", 404);
   return user;
 };
@@ -165,8 +169,7 @@ const getPublicUserProfile = async (userId) => {
 };
 
 const promoteToAdmin = async (userId) => {
-  const user = await authRepo.findById(userId);
-  if (!user) throw new Error("User not found");
+  const user = await getUserById(userId);
 
   if (user.role === "SUPER_ADMIN") {
     throw new Error("Cannot modify super admin role");
@@ -176,12 +179,11 @@ const promoteToAdmin = async (userId) => {
     throw new Error("User is already an admin");
   }
 
-  return authRepo.updateUserRole(userId, "ADMIN");
+  return authRepo.updateUserRole(user._id, "ADMIN");
 };
 
 const demoteToUser = async (userId) => {
-  const user = await authRepo.findById(userId);
-  if (!user) throw new Error("User not found");
+  const user = await getUserById(userId);
 
   if (user.role === "SUPER_ADMIN") {
     throw new Error("Cannot modify super admin role");
@@ -191,12 +193,11 @@ const demoteToUser = async (userId) => {
     throw new Error("User already has USER role");
   }
 
-  return authRepo.updateUserRole(userId, "USER");
+  return authRepo.updateUserRole(user._id, "USER");
 };
 
 const deactivateUser = async (userId, currentUserId) => {
-  const user = await authRepo.findById(userId);
-  if (!user) throw new Error("User not found");
+  const user = await getUserById(userId);
 
   if (user.role === "SUPER_ADMIN") {
     throw new Error("Cannot deactivate super admin account");
@@ -206,19 +207,17 @@ const deactivateUser = async (userId, currentUserId) => {
     throw new Error("Cannot deactivate your own account");
   }
 
-  return authRepo.updateUserStatus(userId, false);
+  return authRepo.updateUserStatus(user._id, false);
 };
 
 const activateUser = async (userId) => {
-  const user = await authRepo.findById(userId);
-  if (!user) throw new Error("User not found");
+  const user = await getUserById(userId);
 
-  return authRepo.updateUserStatus(userId, true);
+  return authRepo.updateUserStatus(user._id, true);
 };
 
 const deleteUser = async (userId, currentUserId) => {
-  const user = await authRepo.findById(userId);
-  if (!user) throw new Error("User not found");
+  const user = await getUserById(userId);
 
   if (user.role === "SUPER_ADMIN") {
     throw new Error("Cannot delete super admin account");
@@ -228,7 +227,7 @@ const deleteUser = async (userId, currentUserId) => {
     throw new Error("Cannot delete your own account");
   }
 
-  const deletedUser = await authRepo.deleteUser(userId);
+  const deletedUser = await authRepo.deleteUser(user._id);
 
   await deleteStoredImage(user.profileImagePublicId, user.profileImage);
   if (Array.isArray(user.images) && user.images.length > 0) {
@@ -256,14 +255,7 @@ const cleanupUploadedFiles = async (files = [], folder) => {
 };
 
 const ensureCanEditUser = async (targetUserId, actorUser) => {
-  if (!mongoose.Types.ObjectId.isValid(targetUserId)) {
-    throw createServiceError("Invalid user ID", 400);
-  }
-
-  const targetUser = await authRepo.findById(targetUserId);
-  if (!targetUser) {
-    throw createServiceError("User not found", 404);
-  }
+  const targetUser = await getUserById(targetUserId);
 
   if (
     actorUser &&
@@ -502,28 +494,30 @@ const updateUserProfileByAdmin = async (
   file = null,
   actorUser = null
 ) => {
+  let targetUser;
   try {
-    await ensureCanEditUser(targetUserId, actorUser);
+    targetUser = await ensureCanEditUser(targetUserId, actorUser);
   } catch (err) {
     if (file) await cleanupUploadedFiles([file], "profiles");
     throw err;
   }
-  return updateOwnProfile(targetUserId, data, file, { allowEmail: true });
+  return updateOwnProfile(targetUser._id, data, file, { allowEmail: true });
 };
 
 const updateUserPictureByAdmin = async (targetUserId, file, actorUser = null) => {
+  let targetUser;
   try {
-    await ensureCanEditUser(targetUserId, actorUser);
+    targetUser = await ensureCanEditUser(targetUserId, actorUser);
   } catch (err) {
     if (file) await cleanupUploadedFiles([file], "profiles");
     throw err;
   }
-  return updateProfilePicture(targetUserId, file);
+  return updateProfilePicture(targetUser._id, file);
 };
 
 const deleteUserPictureByAdmin = async (targetUserId, actorUser = null) => {
-  await ensureCanEditUser(targetUserId, actorUser);
-  return deleteProfilePicture(targetUserId);
+  const targetUser = await ensureCanEditUser(targetUserId, actorUser);
+  return deleteProfilePicture(targetUser._id);
 };
 
 const addUserImagesByAdmin = async (
@@ -532,15 +526,16 @@ const addUserImagesByAdmin = async (
   captionsInput,
   actorUser = null
 ) => {
+  let targetUser;
   try {
-    await ensureCanEditUser(targetUserId, actorUser);
+    targetUser = await ensureCanEditUser(targetUserId, actorUser);
   } catch (err) {
     if (Array.isArray(files) && files.length > 0) {
       await cleanupUploadedFiles(files, "images");
     }
     throw err;
   }
-  return addImages(targetUserId, files, captionsInput);
+  return addImages(targetUser._id, files, captionsInput);
 };
 
 const updateUserImageCaptionByAdmin = async (
@@ -549,8 +544,8 @@ const updateUserImageCaptionByAdmin = async (
   caption,
   actorUser = null
 ) => {
-  await ensureCanEditUser(targetUserId, actorUser);
-  return updateImageCaption(targetUserId, imageId, caption);
+  const targetUser = await ensureCanEditUser(targetUserId, actorUser);
+  return updateImageCaption(targetUser._id, imageId, caption);
 };
 
 const deleteUserImageByAdmin = async (
@@ -558,8 +553,8 @@ const deleteUserImageByAdmin = async (
   imageId,
   actorUser = null
 ) => {
-  await ensureCanEditUser(targetUserId, actorUser);
-  return deleteImage(targetUserId, imageId);
+  const targetUser = await ensureCanEditUser(targetUserId, actorUser);
+  return deleteImage(targetUser._id, imageId);
 };
 
 module.exports = {

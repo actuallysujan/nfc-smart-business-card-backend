@@ -2,7 +2,7 @@ const authService = require("./auth.service");
 const logger = require("../../config/logger");
 
 const formatProfileResponse = (user) => ({
-  userId: user._id,
+  userId: user.userId || user._id,
   fullName: user.name,
   lastName: user.lastName,
   email: user.email,
@@ -19,6 +19,13 @@ const formatProfileResponse = (user) => ({
   createdBy: user.createdBy,
   createdAt: user.createdAt,
   updatedAt: user.updatedAt,
+});
+
+const formatBasicUser = (user) => ({
+  userId: user.userId || user._id,
+  name: user.name,
+  email: user.email,
+  role: user.role,
 });
 
 ///Logger==>>>
@@ -39,12 +46,7 @@ const login = async (req, res) => {
     res.json({
       message: "Login successful",
       token: result.token,
-      user: {
-        userId: result.user._id,
-        name: result.user.name,
-        email: result.user.email,
-        role: result.user.role,
-      },
+      user: formatBasicUser(result.user),
     });
   } catch (error) {
     res.status(401).json({ message: error.message });
@@ -56,12 +58,7 @@ const registerSuperAdmin = async (req, res) => {
     const user = await authService.registerSuperAdmin(req.body);
     res.status(201).json({
       message: "Super admin created successfully",
-      user: {
-        userId: user._id,
-        name: user.name,
-        email: user.email,
-        role: user.role,
-      },
+      user: formatBasicUser(user),
     });
   } catch (error) {
     res.status(400).json({ message: error.message });
@@ -75,12 +72,7 @@ const registerUser = async (req, res) => {
     const user = await authService.registerUser(req.body, req.user._id);
     res.status(201).json({
       message: "User registered successfully",
-      user: {
-        userId: user._id,
-        name: user.name,
-        email: user.email,
-        role: user.role,
-      },
+      user: formatBasicUser(user),
     });
   } catch (error) {
     res.status(400).json({ message: error.message });
@@ -92,12 +84,7 @@ const promoteToAdmin = async (req, res) => {
     const user = await authService.promoteToAdmin(req.params.userId);
     res.json({
       message: "User promoted to ADMIN successfully",
-      user: {
-        userId: user._id,
-        name: user.name,
-        email: user.email,
-        role: user.role,
-      },
+      user: formatBasicUser(user),
     });
   } catch (error) {
     res.status(400).json({ message: error.message });
@@ -109,12 +96,7 @@ const demoteToUser = async (req, res) => {
     const user = await authService.demoteToUser(req.params.userId);
     res.json({
       message: "User demoted to USER successfully",
-      user: {
-        userId: user._id,
-        name: user.name,
-        email: user.email,
-        role: user.role,
-      },
+      user: formatBasicUser(user),
     });
   } catch (error) {
     res.status(400).json({ message: error.message });
@@ -179,14 +161,14 @@ const deactivateUser = async (req, res) => {
     res.json({
       message: "User deactivated successfully",
       user: {
-        userId: user._id,
+        userId: user.userId || user._id,
         name: user.name,
         email: user.email,
         isActive: user.isActive,
       },
     });
   } catch (error) {
-    res.status(400).json({ message: error.message });
+    res.status(error.statusCode || 400).json({ message: error.message });
   }
 };
 
@@ -196,14 +178,14 @@ const activateUser = async (req, res) => {
     res.json({
       message: "User activated successfully",
       user: {
-        userId: user._id,
+        userId: user.userId || user._id,
         name: user.name,
         email: user.email,
         isActive: user.isActive,
       },
     });
   } catch (error) {
-    res.status(400).json({ message: error.message });
+    res.status(error.statusCode || 400).json({ message: error.message });
   }
 };
 
@@ -213,13 +195,13 @@ const deleteUser = async (req, res) => {
     res.json({
       message: "User deleted permanently",
       deletedUser: {
-        userId: user._id,
+        userId: user.userId || user._id,
         name: user.name,
         email: user.email,
       },
     });
   } catch (error) {
-    res.status(400).json({ message: error.message });
+    res.status(error.statusCode || 400).json({ message: error.message });
   }
 };
 

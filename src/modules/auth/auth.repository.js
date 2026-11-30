@@ -1,4 +1,6 @@
+const mongoose = require("mongoose");
 const User = require("../../models/user.model");
+const { getNextUserId, isCustomUserId } = require("../../utils/userId");
 
 const findByEmail = (email) => {
   return User.findOne({ email });
@@ -7,17 +9,33 @@ const findByEmail = (email) => {
 const findById = (id) => {
   return User.findById(id)
     .select("-password")
-    .populate("createdBy", "name email");
+    .populate("createdBy", "name email userId");
 };
 
-const createUser = (data) => {
-  return User.create(data);
+const findByUserIdentifier = (identifier) => {
+  if (isCustomUserId(identifier)) {
+    return User.findOne({ userId: identifier.trim().toLowerCase() })
+      .select("-password")
+      .populate("createdBy", "name email userId");
+  }
+  if (mongoose.Types.ObjectId.isValid(identifier)) {
+    return findById(identifier);
+  }
+  return Promise.resolve(null);
+};
+
+const createUser = async (data) => {
+  const payload = { ...data };
+  if (!payload.userId) {
+    payload.userId = await getNextUserId();
+  }
+  return User.create(payload);
 };
 
 const findAllUsers = () => {
   return User.find()
     .select("-password")
-    .populate("createdBy", "name email")
+    .populate("createdBy", "name email userId")
     .sort({ createdAt: -1 });
 };
 
@@ -84,6 +102,7 @@ const removeUserImage = async (userId, imageId) => {
 module.exports = {
   findByEmail,
   findById,
+  findByUserIdentifier,
   createUser,
   findAllUsers,
   updateUserRole,
