@@ -180,6 +180,10 @@ const userSchema = new mongoose.Schema(
           type: String,
           default: "",
         },
+        location: {
+          type: String,
+          default: "",
+        },
         startDate: {
           type: Date,
         },
@@ -192,6 +196,10 @@ const userSchema = new mongoose.Schema(
         },
         description: {
           type: String,
+        },
+        tags: {
+          type: [String],
+          default: [],
         },
         isCurrent: {
           type: Boolean,
@@ -286,6 +294,10 @@ const userSchema = new mongoose.Schema(
       primaryAccent: { type: String, default: "#0284c7" },
       pillActiveBg: { type: String, default: "#e0f2fe" },
       pillActiveText: { type: String, default: "#0284c7" },
+      bodyFont: { type: String, default: "'Google Sans', sans-serif" },
+      headingTransform: { type: String, default: "uppercase" },
+      headingWeight: { type: String, default: "bold" },
+      headingAlign: { type: String, default: "left" },
     },
 
     // Track who created this user (for SUPER_ADMIN tracking)

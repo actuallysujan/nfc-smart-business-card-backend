@@ -86,6 +86,25 @@ const validateRegistrationInput = (
   return { cleanName, normalizedEmail, validPassword: password };
 };
 
+const parseYearsInput = (rawValue, fieldKey, label, fields) => {
+  if (rawValue === null || rawValue === "") {
+    return null;
+  }
+  if (typeof rawValue === "boolean" || typeof rawValue === "object") {
+    fields[fieldKey] = `${label} must be a number between 0 and 80.`;
+    return undefined;
+  }
+  const normalized =
+    typeof rawValue === "string" ? rawValue.trim() : rawValue;
+  if (normalized === "") return null;
+  const years = Number(normalized);
+  if (!Number.isFinite(years) || years < 0 || years > 80) {
+    fields[fieldKey] = `${label} must be a number between 0 and 80.`;
+    return undefined;
+  }
+  return years;
+};
+
 const sanitizeExperienceList = (items) => {
   const fields = {};
   const sanitized = items.map((item, idx) => {
@@ -103,13 +122,25 @@ const sanitizeExperienceList = (items) => {
       ...(item.type !== undefined && {
         type: sanitizeText(item.type, { maxLength: 60 }),
       }),
+      ...(item.location !== undefined && {
+        location: sanitizeText(item.location, { maxLength: 150 }),
+      }),
       ...(item.startDate !== undefined && { startDate: item.startDate }),
       ...(item.endDate !== undefined && { endDate: item.endDate }),
       ...(item.impact !== undefined && {
         impact: sanitizeText(item.impact, { maxLength: 300 }),
       }),
       ...(item.description !== undefined && {
-        description: sanitizeText(item.description, { maxLength: 1000 }),
+        description: sanitizeText(item.description, { maxLength: 4000 }),
+      }),
+      ...(item.tags !== undefined && {
+        tags: (Array.isArray(item.tags)
+          ? item.tags
+          : String(item.tags || "").split(",")
+        )
+          .slice(0, 20)
+          .map((t) => sanitizeText(String(t || ""), { maxLength: 60 }))
+          .filter(Boolean),
       }),
       ...(item.isCurrent !== undefined && { isCurrent: Boolean(item.isCurrent) }),
     };
@@ -671,30 +702,22 @@ const updateOwnProfile = async (
     }
   }
   if (currentRoleExperienceYears !== undefined) {
-    if (currentRoleExperienceYears === null || currentRoleExperienceYears === "") {
-      updateData.currentRoleExperienceYears = null;
-    } else {
-      const years = Number(currentRoleExperienceYears);
-      if (Number.isNaN(years) || years < 0 || years > 80) {
-        fields.currentRoleExperienceYears =
-          "Current role experience years must be a number between 0 and 80.";
-      } else {
-        updateData.currentRoleExperienceYears = years;
-      }
-    }
+    const parsed = parseYearsInput(
+      currentRoleExperienceYears,
+      "currentRoleExperienceYears",
+      "Current role experience years",
+      fields
+    );
+    if (parsed !== undefined) updateData.currentRoleExperienceYears = parsed;
   }
   if (totalExperienceYears !== undefined) {
-    if (totalExperienceYears === null || totalExperienceYears === "") {
-      updateData.totalExperienceYears = null;
-    } else {
-      const years = Number(totalExperienceYears);
-      if (Number.isNaN(years) || years < 0 || years > 80) {
-        fields.totalExperienceYears =
-          "Total experience years must be a number between 0 and 80.";
-      } else {
-        updateData.totalExperienceYears = years;
-      }
-    }
+    const parsed = parseYearsInput(
+      totalExperienceYears,
+      "totalExperienceYears",
+      "Total experience years",
+      fields
+    );
+    if (parsed !== undefined) updateData.totalExperienceYears = parsed;
   }
   if (valueStatement !== undefined) {
     updateData.valueStatement = sanitizeText(valueStatement, { maxLength: 300 });
@@ -1365,16 +1388,27 @@ const buildPeopleUpdatePayload = (data = {}) => {
   return payload;
 };
 
+const parseSectionObject = (val) => {
+  if (val && typeof val === "object" && !Array.isArray(val)) return val;
+  if (typeof val === "string") {
+    try {
+      const parsed = JSON.parse(val);
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        return parsed;
+      }
+    } catch {
+      return {};
+    }
+  }
+  return {};
+};
+
 const buildDeveloperUpdatePayload = (data = {}) => {
-  const home = data.home && typeof data.home === "object" ? data.home : {};
-  const about = data.about && typeof data.about === "object" ? data.about : {};
-  const career = data.career && typeof data.career === "object" ? data.career : {};
-  const qualification =
-    data.qualification && typeof data.qualification === "object"
-      ? data.qualification
-      : {};
-  const contact =
-    data.contact && typeof data.contact === "object" ? data.contact : {};
+  const home = parseSectionObject(data.home);
+  const about = parseSectionObject(data.about);
+  const career = parseSectionObject(data.career);
+  const qualification = parseSectionObject(data.qualification);
+  const contact = parseSectionObject(data.contact);
 
   const payload = {};
 

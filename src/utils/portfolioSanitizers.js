@@ -276,7 +276,17 @@ const sanitizeExperiments = (input) => {
 const sanitizeDeveloperTheme = (input) => {
   const obj = parseJsonOrValue(input, "developerTheme", "Developer theme", "object");
   const clean = {};
-  for (const key of ["background", "surfaceGradient", "primaryAccent", "pillActiveBg", "pillActiveText"]) {
+  for (const key of [
+    "background",
+    "surfaceGradient",
+    "primaryAccent",
+    "pillActiveBg",
+    "pillActiveText",
+    "bodyFont",
+    "headingTransform",
+    "headingWeight",
+    "headingAlign",
+  ]) {
     if (obj[key] !== undefined) {
       clean[key] = sanitizeText(String(obj[key] || ""), { maxLength: 160 });
     }

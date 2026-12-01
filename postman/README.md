@@ -111,11 +111,13 @@ Supports either **`application/json`** or **`multipart/form-data`** (provide at 
 - `experience` *(array of objects, optional; JSON string if using `form-data`)*:
   - `company` *(string, required)*
   - `position` *(string, required)*
-  - `type` *(string, optional — e.g. `"full-time"`, `"internship"`, `"freelance"`)*
+  - `location` *(string, optional — e.g. `"Bengaluru, India"`, `"Dubai, UAE"`)*
+  - `type` *(string, optional — e.g. `"Full-time"`, `"Remote"`, `"Freelance"`, `"Internship"`)*
   - `startDate` *(ISO date string, optional)*
   - `endDate` *(ISO date string, optional)*
   - `impact` *(string, optional — one line of impact)*
-  - `description` *(string, optional)*
+  - `description` *(string, optional, max 4000 chars — supports multi-paragraph career cards)*
+  - `tags` *(string[], optional — bottom skill/tech pills on each career card)*
   - `isCurrent` *(boolean, optional, default `false`)*
 - `education` *(array of objects, optional; JSON string if using `form-data`)*:
   - `institution` *(string, required)*

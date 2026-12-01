@@ -40,6 +40,40 @@ const sortProjects = (projects = []) =>
 
 const roundOneDecimal = (num) => Math.max(0, Math.round(num * 10) / 10);
 
+const MONTH_YEAR_FORMATTER = new Intl.DateTimeFormat("en-US", {
+  month: "short",
+  year: "numeric",
+  timeZone: "UTC",
+});
+
+const formatMonthYear = (value) => {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return MONTH_YEAR_FORMATTER.format(date);
+};
+
+const formatDateRange = (startDate, endDate, isCurrent) => {
+  const startLabel = formatMonthYear(startDate);
+  if (!startLabel) return "";
+  const endLabel = isCurrent || !endDate ? "Present" : formatMonthYear(endDate);
+  return `${startLabel} – ${endLabel}`;
+};
+
+const formatCareerTimeline = (experience = []) =>
+  experience.map((item) => {
+    const plain = item.toObject ? item.toObject() : item;
+    const end = plain.isCurrent || !plain.endDate ? new Date() : plain.endDate;
+    return {
+      ...plain,
+      title: `${plain.position} — ${plain.company}`,
+      subtitle: [plain.location, plain.type].filter(Boolean).join(" · "),
+      dateRange: formatDateRange(plain.startDate, plain.endDate, plain.isCurrent),
+      durationYears: plain.startDate ? computeYearsBetween(plain.startDate, end) : 0,
+      tags: Array.isArray(plain.tags) ? plain.tags : [],
+    };
+  });
+
 const computeYearsBetween = (startDate, endDate = new Date()) => {
   const start = toTimestamp(startDate);
   if (!start) return 0;
@@ -141,6 +175,10 @@ const DEFAULT_DEVELOPER_THEME = {
   primaryAccent: "#0284c7",
   pillActiveBg: "#e0f2fe",
   pillActiveText: "#0284c7",
+  bodyFont: "'Google Sans', sans-serif",
+  headingTransform: "uppercase",
+  headingWeight: "bold",
+  headingAlign: "left",
 };
 
 const buildDeveloperView = (user) => {
@@ -242,11 +280,14 @@ const buildDeveloperView = (user) => {
         experiments: user.experiments || [],
       },
       career: {
+        heading: "Career",
+        subheading: "WHERE I WORK",
         currentRoleExperienceYears,
         totalExperienceYears,
-        currentRole,
-        previousCompanies,
-        experience: sortedExperience,
+        timeline: formatCareerTimeline(sortedExperience),
+        currentRole: formatCareerTimeline(currentRole),
+        previousCompanies: formatCareerTimeline(previousCompanies),
+        experience: formatCareerTimeline(sortedExperience),
       },
       qualification: {
         education: sortedEducation,
