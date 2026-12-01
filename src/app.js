@@ -18,27 +18,38 @@ app.set("trust proxy", 1);
 
 /* ================== SECURITY & CORS ================== */
 
+const LOCALHOST_ORIGIN_PATTERN = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i;
+
 const parseAllowedOrigins = () => {
   const raw = process.env.ALLOWED_ORIGINS || "";
-  const configured = raw
+  return raw
     .split(",")
     .map((origin) => origin.trim().replace(/\/+$/, ""))
     .filter(Boolean);
-
-  if (configured.length > 0) {
-    return new Set(configured);
-  }
-
-  // Fallback defaults when ALLOWED_ORIGINS is not explicitly configured
-  return new Set([
-    "http://localhost:3000",
-    "http://127.0.0.1:3000",
-    "http://localhost:5173",
-    "http://127.0.0.1:5173",
-  ]);
 };
 
-const allowedOrigins = parseAllowedOrigins();
+const matchesOriginRule = (origin, rule) => {
+  if (rule === "*") return true;
+  if (rule === origin) return true;
+  if (rule.includes("*")) {
+    const escaped = rule
+      .replace(/[.+?^${}()|[\]\\]/g, "\\$&")
+      .replace(/\*/g, ".*");
+    return new RegExp(`^${escaped}$`, "i").test(origin);
+  }
+  return false;
+};
+
+const isOriginAllowed = (origin) => {
+  const normalized = origin.trim().replace(/\/+$/, "");
+  const configured = parseAllowedOrigins();
+
+  if (configured.length > 0) {
+    return configured.some((rule) => matchesOriginRule(normalized, rule));
+  }
+
+  return LOCALHOST_ORIGIN_PATTERN.test(normalized);
+};
 
 // Enforce HTTPS behind reverse proxy in production
 app.use((req, res, next) => {
@@ -83,10 +94,11 @@ app.use(
       if (!origin) return callback(null, true);
 
       const normalized = origin.trim().replace(/\/+$/, "");
-      if (allowedOrigins.has(normalized)) {
+      if (isOriginAllowed(normalized)) {
         return callback(null, true);
       }
 
+      console.warn(`CORS blocked origin: ${normalized}`);
       return callback(
         new AppError("Origin is not allowed by CORS.", {
           statusCode: 403,
