@@ -168,7 +168,61 @@
                 "{{userId}}"
               ]
             },
-            "description": "Public NFC card / portfolio endpoint. Fetches an active user's public profile (Hero, About, Projects, Skills, Experience, Education, Social Links, Resume URL, Testimonials, How I Work, Articles, Experiments, SEO metadata) **without requiring a Bearer token**.\n\n**Auth:** Public (No token required)\n\n**Path Params:**\n- `userId` — Sequential user ID (e.g. `uid_001`) or MongoDB ObjectId"
+            "description": "Public NFC card / portfolio endpoint. Returns `views.people` and `views.developer` together (or pass `?view=people` / `?view=developer`). **No Bearer token required.**\n\n**Auth:** Public (No token required)\n\n**Path Params:**\n- `userId` — Sequential user ID (e.g. `uid_001`) or MongoDB ObjectId"
+          },
+          "response": []
+        },
+        {
+          "name": "Get Public People View (No Auth)",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/public/users/{{userId}}/people",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "public",
+                "users",
+                "{{userId}}",
+                "people"
+              ]
+            },
+            "description": "Returns only the **People View**: personal bio/what you do in life, gallery capped at max 4 items (max 1 video), and social accounts (`facebook`, `instagram`, `whatsapp`, `twitter`, `youtube`, `website`).\n\n**Auth:** Public (No token required)"
+          },
+          "response": []
+        },
+        {
+          "name": "Get Public Developer View (No Auth)",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/public/users/{{userId}}/developer",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "public",
+                "users",
+                "{{userId}}",
+                "developer"
+              ]
+            },
+            "description": "Returns only the **Developer View**: years of experience in current role, sorted `currentRole` & `previousCompanies`, `projects`, `resume`, `skills`, `education`, `bio`, and developer contact links (`github`, `linkedin`, `naukri`, `email`, etc.).\n\n**Auth:** Public (No token required)"
           },
           "response": []
         },
@@ -252,7 +306,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"John\",\n  \"lastName\": \"Doe\",\n  \"currentPosition\": \"Mobile Developer & UI Designer\",\n  \"valueStatement\": \"I design and build fast, intuitive mobile apps for early-stage startups.\",\n  \"bio\": \"Product-minded developer and UI designer focused on turning complex workflows into clean mobile experiences.\",\n  \"location\": \"Austin, TX\",\n  \"availability\": \"Open to jobs & freelance\",\n  \"whatImGoodAt\": \"React Native, TypeScript, and Figma design systems\",\n  \"nowLine\": \"Building an offline-first NFC smart business card platform\",\n  \"mobileNumber\": \"+1-555-0199\",\n  \"permanentAddress\": \"123 Main Street, Austin, TX\",\n  \"socialLinks\": {\n    \"linkedin\": \"https://linkedin.com/in/johndoe\",\n    \"github\": \"https://github.com/johndoe\",\n    \"behance\": \"https://behance.net/johndoe\",\n    \"dribbble\": \"https://dribbble.com/johndoe\",\n    \"website\": \"https://johndoe.dev\",\n    \"whatsapp\": \"https://wa.me/15550199\",\n    \"calendly\": \"https://calendly.com/johndoe\"\n  },\n  \"skills\": {\n    \"development\": [\"TypeScript\", \"React Native\", \"Next.js\", \"Node.js\", \"MongoDB\"],\n    \"design\": [\"Figma\", \"Prototyping\", \"UI/UX\", \"Design Systems\"],\n    \"tools\": [\"Git\", \"Postman\", \"Docker\", \"Render\"]\n  },\n  \"projects\": [\n    {\n      \"title\": \"NFC Smart Card App\",\n      \"summary\": \"Instant digital portfolio shared via NFC tap.\",\n      \"coverImage\": \"https://example.com/cover.png\",\n      \"screenshots\": [\"https://example.com/s1.png\", \"https://example.com/s2.png\"],\n      \"demoVideoUrl\": \"https://example.com/demo.mp4\",\n      \"problem\": \"Paper business cards get lost and quickly go out of date.\",\n      \"role\": \"Developer & UI Designer\",\n      \"techStack\": [\"Next.js\", \"Express\", \"MongoDB\", \"Figma\"],\n      \"challenge\": \"Handling offline scans and instant media loading on mobile networks.\",\n      \"outcome\": \"Cut onboarding time by 60% across 500+ active cards.\",\n      \"liveUrl\": \"https://example.com\",\n      \"githubUrl\": \"https://github.com/johndoe/nfc-card\",\n      \"designUrl\": \"https://figma.com/file/example\",\n      \"wireframesUrl\": \"https://figma.com/file/wireframes\",\n      \"userFlow\": \"Tap NFC -> Load public profile -> Save contact or send inquiry\"\n    }\n  ],\n  \"experience\": [\n    {\n      \"company\": \"Acme Corp\",\n      \"position\": \"Mobile Developer\",\n      \"type\": \"full-time\",\n      \"startDate\": \"2023-01-01\",\n      \"isCurrent\": true,\n      \"impact\": \"Reduced checkout drop-off by 28% through redesigned onboarding.\",\n      \"description\": \"Leading mobile architecture and UI design system\"\n    }\n  ],\n  \"education\": [\n    {\n      \"institution\": \"State University\",\n      \"degree\": \"B.S.\",\n      \"entryType\": \"degree\",\n      \"fieldOfStudy\": \"Computer Science\",\n      \"startDate\": \"2017-09-01\",\n      \"endDate\": \"2021-05-15\",\n      \"description\": \"Graduated with honors\"\n    }\n  ],\n  \"testimonials\": [\n    {\n      \"name\": \"Sarah Lee\",\n      \"role\": \"Product Manager\",\n      \"company\": \"Acme Corp\",\n      \"quote\": \"Delivered our mobile redesign ahead of schedule with zero regressions.\"\n    }\n  ],\n  \"howIWork\": [\n    { \"stepNumber\": 1, \"title\": \"Understand\", \"description\": \"Align on user goals and constraints.\" },\n    { \"stepNumber\": 2, \"title\": \"Design\", \"description\": \"Wireframe flows and craft UI in Figma.\" },\n    { \"stepNumber\": 3, \"title\": \"Build\", \"description\": \"Implement clean frontend and API code.\" },\n    { \"stepNumber\": 4, \"title\": \"Test\", \"description\": \"Verify edge cases across devices.\" },\n    { \"stepNumber\": 5, \"title\": \"Launch\", \"description\": \"Deploy, monitor, and iterate.\" }\n  ],\n  \"articles\": [\n    {\n      \"title\": \"Designing Fast NFC Experiences\",\n      \"summary\": \"Lessons learned optimizing mobile tap-to-load flows.\",\n      \"url\": \"https://johndoe.dev/blog/nfc-ux\",\n      \"tags\": [\"UX\", \"Mobile\"]\n    }\n  ],\n  \"experiments\": [\n    {\n      \"title\": \"QR vCard Generator\",\n      \"description\": \"Tiny offline vCard generator built in 1 day.\",\n      \"url\": \"https://github.com/johndoe/vcard-gen\",\n      \"techStack\": [\"TypeScript\"]\n    }\n  ],\n  \"seo\": {\n    \"metaTitle\": \"John Doe — Mobile Developer & UI Designer\",\n    \"metaDescription\": \"Portfolio, projects, and contact details for John Doe.\",\n    \"socialShareImage\": \"https://example.com/og-image.png\"\n  }\n}",
+              "raw": "{\n  \"name\": \"John\",\n  \"lastName\": \"Doe\",\n  \"defaultView\": \"people\",\n  \"currentPosition\": \"Mobile Developer & UI Designer\",\n  \"whatIDoInLife\": \"Building mobile apps, travelling, and photography\",\n  \"personalBio\": \"Friendly builder who loves coffee, travel, and clean design.\",\n  \"currentRoleExperienceYears\": 2.5,\n  \"totalExperienceYears\": 4.5,\n  \"valueStatement\": \"I design and build fast, intuitive mobile apps for early-stage startups.\",\n  \"bio\": \"Product-minded developer and UI designer focused on turning complex workflows into clean mobile experiences.\",\n  \"location\": \"Austin, TX\",\n  \"availability\": \"Open to jobs & freelance\",\n  \"whatImGoodAt\": \"React Native, TypeScript, and Figma design systems\",\n  \"nowLine\": \"Building an offline-first NFC smart business card platform\",\n  \"mobileNumber\": \"+1-555-0199\",\n  \"permanentAddress\": \"123 Main Street, Austin, TX\",\n  \"socialLinks\": {\n    \"linkedin\": \"https://linkedin.com/in/johndoe\",\n    \"github\": \"https://github.com/johndoe\",\n    \"naukri\": \"https://www.naukri.com/mnjuser/profile\",\n    \"facebook\": \"https://facebook.com/johndoe\",\n    \"instagram\": \"https://instagram.com/johndoe\",\n    \"behance\": \"https://behance.net/johndoe\",\n    \"dribbble\": \"https://dribbble.com/johndoe\",\n    \"website\": \"https://johndoe.dev\",\n    \"whatsapp\": \"https://wa.me/15550199\",\n    \"calendly\": \"https://calendly.com/johndoe\"\n  },\n  \"skills\": {\n    \"development\": [\"TypeScript\", \"React Native\", \"Next.js\", \"Node.js\", \"MongoDB\"],\n    \"design\": [\"Figma\", \"Prototyping\", \"UI/UX\", \"Design Systems\"],\n    \"tools\": [\"Git\", \"Postman\", \"Docker\", \"Render\"]\n  },\n  \"projects\": [\n    {\n      \"title\": \"NFC Smart Card App\",\n      \"summary\": \"Instant digital portfolio shared via NFC tap.\",\n      \"coverImage\": \"https://example.com/cover.png\",\n      \"screenshots\": [\"https://example.com/s1.png\", \"https://example.com/s2.png\"],\n      \"demoVideoUrl\": \"https://example.com/demo.mp4\",\n      \"problem\": \"Paper business cards get lost and quickly go out of date.\",\n      \"role\": \"Developer & UI Designer\",\n      \"techStack\": [\"Next.js\", \"Express\", \"MongoDB\", \"Figma\"],\n      \"challenge\": \"Handling offline scans and instant media loading on mobile networks.\",\n      \"outcome\": \"Cut onboarding time by 60% across 500+ active cards.\",\n      \"liveUrl\": \"https://example.com\",\n      \"githubUrl\": \"https://github.com/johndoe/nfc-card\",\n      \"designUrl\": \"https://figma.com/file/example\",\n      \"wireframesUrl\": \"https://figma.com/file/wireframes\",\n      \"userFlow\": \"Tap NFC -> Load public profile -> Save contact or send inquiry\"\n    }\n  ],\n  \"experience\": [\n    {\n      \"company\": \"Acme Corp\",\n      \"position\": \"Mobile Developer\",\n      \"type\": \"full-time\",\n      \"startDate\": \"2023-01-01\",\n      \"isCurrent\": true,\n      \"impact\": \"Reduced checkout drop-off by 28% through redesigned onboarding.\",\n      \"description\": \"Leading mobile architecture and UI design system\"\n    }\n  ],\n  \"education\": [\n    {\n      \"institution\": \"State University\",\n      \"degree\": \"B.S.\",\n      \"entryType\": \"degree\",\n      \"fieldOfStudy\": \"Computer Science\",\n      \"startDate\": \"2017-09-01\",\n      \"endDate\": \"2021-05-15\",\n      \"description\": \"Graduated with honors\"\n    }\n  ],\n  \"testimonials\": [\n    {\n      \"name\": \"Sarah Lee\",\n      \"role\": \"Product Manager\",\n      \"company\": \"Acme Corp\",\n      \"quote\": \"Delivered our mobile redesign ahead of schedule with zero regressions.\"\n    }\n  ],\n  \"howIWork\": [\n    { \"stepNumber\": 1, \"title\": \"Understand\", \"description\": \"Align on user goals and constraints.\" },\n    { \"stepNumber\": 2, \"title\": \"Design\", \"description\": \"Wireframe flows and craft UI in Figma.\" },\n    { \"stepNumber\": 3, \"title\": \"Build\", \"description\": \"Implement clean frontend and API code.\" },\n    { \"stepNumber\": 4, \"title\": \"Test\", \"description\": \"Verify edge cases across devices.\" },\n    { \"stepNumber\": 5, \"title\": \"Launch\", \"description\": \"Deploy, monitor, and iterate.\" }\n  ],\n  \"articles\": [\n    {\n      \"title\": \"Designing Fast NFC Experiences\",\n      \"summary\": \"Lessons learned optimizing mobile tap-to-load flows.\",\n      \"url\": \"https://johndoe.dev/blog/nfc-ux\",\n      \"tags\": [\"UX\", \"Mobile\"]\n    }\n  ],\n  \"experiments\": [\n    {\n      \"title\": \"QR vCard Generator\",\n      \"description\": \"Tiny offline vCard generator built in 1 day.\",\n      \"url\": \"https://github.com/johndoe/vcard-gen\",\n      \"techStack\": [\"TypeScript\"]\n    }\n  ],\n  \"seo\": {\n    \"metaTitle\": \"John Doe — Mobile Developer & UI Designer\",\n    \"metaDescription\": \"Portfolio, projects, and contact details for John Doe.\",\n    \"socialShareImage\": \"https://example.com/og-image.png\"\n  }\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -325,6 +379,122 @@
               ]
             },
             "description": "Updates profile fields and optionally uploads/replaces `profileImage` in one `multipart/form-data` request.\n\n**Auth:** Bearer Token (any active user)\n\n**Body Keys (`multipart/form-data`):**\n- `profileImage` (File, optional — `image` key also accepted; max 5MB; `jpeg/jpg/png/gif/webp`)\n- Any text profile keys (`name`, `lastName`, `bio`, `mobileNumber`, `permanentAddress`, `currentPosition`)\n- `experience` / `education` (Text containing a JSON array string)"
+          },
+          "response": []
+        },
+        {
+          "name": "Get Own People Profile",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/profile/people",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "profile",
+                "people"
+              ]
+            },
+            "description": "Retrieves your People View edit profile data (casual bio, what you do in life, gallery max 4 items incl. 1 video, Facebook/Instagram/WhatsApp links).\n\n**Auth:** Bearer Token"
+          },
+          "response": []
+        },
+        {
+          "name": "Update Own People Profile",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Sujan\",\n  \"whatIDoInLife\": \"Building products, travel & weekend rides\",\n  \"personalBio\": \"Friendly builder who loves coffee and photography.\",\n  \"location\": \"Bengaluru, India\",\n  \"defaultView\": \"people\",\n  \"socialAccounts\": {\n    \"facebook\": \"https://facebook.com/sujan\",\n    \"instagram\": \"https://instagram.com/sujan\",\n    \"whatsapp\": \"https://wa.me/919999999999\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/profile/people",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "profile",
+                "people"
+              ]
+            },
+            "description": "Updates only People View fields without overwriting Developer View bio, projects, or GitHub/LinkedIn/Naukri links. Also accepts `multipart/form-data` with optional `profileImage`.\n\n**Auth:** Bearer Token"
+          },
+          "response": []
+        },
+        {
+          "name": "Get Own Developer Profile",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/profile/developer",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "profile",
+                "developer"
+              ]
+            },
+            "description": "Retrieves your Developer View profile structured into the 7 sections (`home`, `about`, `career`, `qualification`, `skills`, `projects`, `contact`) plus `theme` (white & light blue defaults).\n\n**Auth:** Bearer Token"
+          },
+          "response": []
+        },
+        {
+          "name": "Update Own Developer Profile (7-Tab Sections)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"home\": {\n    \"name\": \"Sujan\",\n    \"title\": \"Full Stack Developer\",\n    \"valueStatement\": \"Building fast NFC and web products.\",\n    \"availability\": \"Open to jobs & freelance\",\n    \"location\": \"Bengaluru, India\"\n  },\n  \"about\": {\n    \"bio\": \"Full stack developer with hands-on experience in Node.js, React, and MongoDB.\",\n    \"whatImGoodAt\": \"Backend APIs, React UI, and system architecture\",\n    \"nowLine\": \"Building an NFC smart portfolio platform\"\n  },\n  \"career\": {\n    \"currentRoleExperienceYears\": 2.5,\n    \"totalExperienceYears\": 4,\n    \"experience\": [\n      {\n        \"company\": \"Current Tech\",\n        \"position\": \"Full Stack Developer\",\n        \"startDate\": \"2023-06-01\",\n        \"isCurrent\": true,\n        \"impact\": \"Built NFC card backend & dashboard\"\n      },\n      {\n        \"company\": \"Previous Corp\",\n        \"position\": \"Backend Developer\",\n        \"startDate\": \"2021-01-01\",\n        \"endDate\": \"2023-05-01\",\n        \"isCurrent\": false,\n        \"impact\": \"Scaled APIs for 50k users\"\n      }\n    ]\n  },\n  \"qualification\": {\n    \"education\": [\n      {\n        \"institution\": \"Engineering College\",\n        \"degree\": \"B.E.\",\n        \"entryType\": \"degree\",\n        \"fieldOfStudy\": \"Computer Science\",\n        \"startDate\": \"2017-08-01\",\n        \"endDate\": \"2021-05-01\"\n      }\n    ]\n  },\n  \"skills\": {\n    \"development\": [\"Node.js\", \"TypeScript\", \"React\", \"MongoDB\"],\n    \"design\": [\"Figma\", \"UI/UX\"],\n    \"tools\": [\"Git\", \"Postman\", \"Docker\"]\n  },\n  \"projects\": [\n    {\n      \"title\": \"NFC Smart Business Card\",\n      \"summary\": \"Instant dual-view NFC portfolio platform\",\n      \"problem\": \"Static paper cards lack live updates\",\n      \"role\": \"Full Stack Developer\",\n      \"techStack\": [\"Next.js\", \"Express\", \"MongoDB\"],\n      \"githubUrl\": \"https://github.com/sujan/nfc-card\",\n      \"liveUrl\": \"https://example.com\"\n    }\n  ],\n  \"contact\": {\n    \"mobileNumber\": \"+91-9999999999\",\n    \"github\": \"https://github.com/sujan\",\n    \"linkedin\": \"https://linkedin.com/in/sujan\",\n    \"naukri\": \"https://www.naukri.com/mnjuser/profile\"\n  },\n  \"theme\": {\n    \"background\": \"#ffffff\",\n    \"surfaceGradient\": \"linear-gradient(135deg, #ffffff 0%, #e0f2fe 55%, #ecfdf5 100%)\",\n    \"primaryAccent\": \"#0284c7\",\n    \"pillActiveBg\": \"#e0f2fe\",\n    \"pillActiveText\": \"#0284c7\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/profile/developer",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "profile",
+                "developer"
+              ]
+            },
+            "description": "Dedicated edit profile endpoint for Developer View. Accepts either flat fields or the 7 section objects (`home`, `about`, `career`, `qualification`, `skills`, `projects`, `contact`, `theme`) without overwriting People View fields (`personalBio`, `whatIDoInLife`, `facebook`, `instagram`).\n\n**Auth:** Bearer Token"
           },
           "response": []
         }
@@ -611,6 +781,44 @@
               ]
             },
             "description": "Fetches an uploaded image or PDF stored in MongoDB using the relative URL returned by upload endpoints (e.g. `/api/v1/media/<mediaId>`).\n\nNote: If Cloudinary is configured in `.env`, the upload endpoints return full `https://...` URLs directly."
+          },
+          "response": []
+        },
+        {
+          "name": "Upload / Replace Gallery Video (Max 1)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "video",
+                  "type": "file",
+                  "src": "",
+                  "description": "MP4 / WebM / MOV video (max 15MB). Replaces any previous video so People View gallery keeps max 1 video."
+                },
+                {
+                  "key": "caption",
+                  "value": "Intro reel",
+                  "type": "text"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/profile/video",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "profile",
+                "video"
+              ]
+            },
+            "description": "Uploads or replaces the single video allowed in your People View gallery (`mp4`, `webm`, `mov`, max 15MB).\n\n**Auth:** Bearer Token"
           },
           "response": []
         },

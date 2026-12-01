@@ -20,7 +20,7 @@ const mediaSchema = new mongoose.Schema(
     },
     folder: {
       type: String,
-      enum: ["profiles", "images", "projects", "resumes"],
+      enum: ["profiles", "images", "videos", "projects", "resumes"],
       default: "images",
     },
     uploadedBy: {

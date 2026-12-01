@@ -6,6 +6,7 @@ const {
   uploadProfilePicture,
   uploadOptionalProfilePicture,
   uploadGalleryImages,
+  uploadVideo,
   uploadResume,
 } = require("../../config/upload");
 
@@ -13,6 +14,8 @@ const {
 router.post("/register-super-admin", authController.registerSuperAdmin);  //! This URL registers SUPER-ADMIN
 router.post("/login", authController.login);
 router.get("/public/users/:userId", authController.getPublicUserProfile);
+router.get("/public/users/:userId/people", authController.getPublicPeopleProfile);
+router.get("/public/users/:userId/developer", authController.getPublicDeveloperProfile);
 router.post("/public/users/:userId/contact", authController.submitContactMessage);
 
 /* ================= PROTECTED ROUTES (SUPER_ADMIN ONLY) ================= */
@@ -23,10 +26,16 @@ router.patch("/users/:userId/demote", protect(["SUPER_ADMIN"]), authController.d
 /* ================= PROTECTED ROUTES (SUPER_ADMIN & ADMIN) ================= */
 router.get("/users", protect(["SUPER_ADMIN", "ADMIN"]), authController.getAllUsers);
 router.put("/users/:userId", protect(["SUPER_ADMIN", "ADMIN"]), uploadOptionalProfilePicture, authController.updateUserProfile);
+router.get("/users/:userId/people", protect(["SUPER_ADMIN", "ADMIN"]), authController.getUserPeopleProfile);
+router.put("/users/:userId/people", protect(["SUPER_ADMIN", "ADMIN"]), uploadOptionalProfilePicture, authController.updateUserPeopleProfile);
+router.get("/users/:userId/developer", protect(["SUPER_ADMIN", "ADMIN"]), authController.getUserDeveloperProfile);
+router.put("/users/:userId/developer", protect(["SUPER_ADMIN", "ADMIN"]), uploadOptionalProfilePicture, authController.updateUserDeveloperProfile);
 router.post("/users/:userId/picture", protect(["SUPER_ADMIN", "ADMIN"]), uploadProfilePicture, authController.uploadUserProfilePicture);
 router.put("/users/:userId/picture", protect(["SUPER_ADMIN", "ADMIN"]), uploadProfilePicture, authController.uploadUserProfilePicture);
 router.delete("/users/:userId/picture", protect(["SUPER_ADMIN", "ADMIN"]), authController.deleteUserProfilePicture);
 router.post("/users/:userId/images", protect(["SUPER_ADMIN", "ADMIN"]), uploadGalleryImages, authController.uploadUserImages);
+router.post("/users/:userId/video", protect(["SUPER_ADMIN", "ADMIN"]), uploadVideo, authController.uploadUserGalleryVideo);
+router.put("/users/:userId/video", protect(["SUPER_ADMIN", "ADMIN"]), uploadVideo, authController.uploadUserGalleryVideo);
 router.patch("/users/:userId/images/:imageId", protect(["SUPER_ADMIN", "ADMIN"]), authController.updateUserImageCaption);
 router.delete("/users/:userId/images/:imageId", protect(["SUPER_ADMIN", "ADMIN"]), authController.deleteUserImage);
 router.post("/users/:userId/resume", protect(["SUPER_ADMIN", "ADMIN"]), uploadResume, authController.uploadUserResume);
@@ -41,6 +50,10 @@ router.delete("/users/:userId", protect(["SUPER_ADMIN", "ADMIN"]), authControlle
 router.get("/users/:userId", protect(), authController.getUserById);
 router.get("/profile", protect(), authController.getOwnProfile);
 router.put("/profile", protect(), uploadOptionalProfilePicture, authController.updateOwnProfile);
+router.get("/profile/people", protect(), authController.getOwnPeopleProfile);
+router.put("/profile/people", protect(), uploadOptionalProfilePicture, authController.updateOwnPeopleProfile);
+router.get("/profile/developer", protect(), authController.getOwnDeveloperProfile);
+router.put("/profile/developer", protect(), uploadOptionalProfilePicture, authController.updateOwnDeveloperProfile);
 
 /* ================= PROFILE PICTURE & IMAGES ================= */
 router.post("/profile/picture", protect(), uploadProfilePicture, authController.uploadProfilePicture);
@@ -49,6 +62,8 @@ router.delete("/profile/picture", protect(), authController.deleteProfilePicture
 
 router.get("/profile/images", protect(), authController.getOwnImages);
 router.post("/profile/images", protect(), uploadGalleryImages, authController.uploadImages);
+router.post("/profile/video", protect(), uploadVideo, authController.uploadGalleryVideo);
+router.put("/profile/video", protect(), uploadVideo, authController.uploadGalleryVideo);
 router.patch("/profile/images/:imageId", protect(), authController.updateImageCaption);
 router.delete("/profile/images/:imageId", protect(), authController.deleteImage);
 

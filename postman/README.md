@@ -62,7 +62,9 @@ All API routes are mounted under `/api/v1/auth` and `/api/v1/media` (plus `/uplo
 | --- | --- | --- | --- |
 | `POST` | `/api/v1/auth/register-super-admin` | Public | Create a `SUPER_ADMIN` account |
 | `POST` | `/api/v1/auth/login` | Public | Authenticate and receive a 7-day JWT |
-| `GET` | `/api/v1/auth/public/users/:userId` | Public | View an active user's public NFC portfolio (no token required) |
+| `GET` | `/api/v1/auth/public/users/:userId` | Public | View full public NFC portfolio with `views.people` & `views.developer` (optional `?view=people\|developer`) |
+| `GET` | `/api/v1/auth/public/users/:userId/people` | Public | View only **People View** (personal bio, gallery max 4 items incl. max 1 video, Facebook/Instagram/WhatsApp) |
+| `GET` | `/api/v1/auth/public/users/:userId/developer` | Public | View only **Developer View** (current role years, previous companies, projects, resume, skills, GitHub/LinkedIn/Naukri) |
 | `POST` | `/api/v1/auth/public/users/:userId/contact` | Public | Submit contact form (`name`, `email`, `message`) to a portfolio |
 
 #### `POST /api/v1/auth/register-super-admin`
@@ -86,6 +88,8 @@ All API routes are mounted under `/api/v1/auth` and `/api/v1/media` (plus `/uplo
 | --- | --- | --- | --- |
 | `GET` | `/api/v1/auth/profile` | Bearer Token | Get your own profile |
 | `PUT` | `/api/v1/auth/profile` | Bearer Token | Update profile fields (JSON or `form-data` with optional `profileImage`) |
+| `GET` / `PUT` | `/api/v1/auth/profile/people` | Bearer Token | Get or update **People View** fields only (keeps Developer View fields intact) |
+| `GET` / `PUT` | `/api/v1/auth/profile/developer` | Bearer Token | Get or update **Developer View** fields (supports 7 sections: `home`, `about`, `career`, `qualification`, `skills`, `projects`, `contact`, `theme`) |
 
 #### `PUT /api/v1/auth/profile`
 Supports either **`application/json`** or **`multipart/form-data`** (provide at least one field or file):

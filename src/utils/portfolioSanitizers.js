@@ -81,7 +81,20 @@ const sanitizeProjectImages = (list) => {
 
 const sanitizeSocialLinks = (input) => {
   const obj = parseJsonOrValue(input, "socialLinks", "Social links", "object");
-  const keys = ["linkedin", "github", "behance", "dribbble", "website", "whatsapp", "calendly"];
+  const keys = [
+    "linkedin",
+    "github",
+    "naukri",
+    "behance",
+    "dribbble",
+    "website",
+    "whatsapp",
+    "calendly",
+    "facebook",
+    "instagram",
+    "twitter",
+    "youtube",
+  ];
   const clean = {};
   for (const key of keys) {
     if (obj[key] !== undefined) {
@@ -260,6 +273,17 @@ const sanitizeExperiments = (input) => {
   return sanitized;
 };
 
+const sanitizeDeveloperTheme = (input) => {
+  const obj = parseJsonOrValue(input, "developerTheme", "Developer theme", "object");
+  const clean = {};
+  for (const key of ["background", "surfaceGradient", "primaryAccent", "pillActiveBg", "pillActiveText"]) {
+    if (obj[key] !== undefined) {
+      clean[key] = sanitizeText(String(obj[key] || ""), { maxLength: 160 });
+    }
+  }
+  return clean;
+};
+
 module.exports = {
   throwValidationErrors,
   parseJsonOrValue,
@@ -267,6 +291,7 @@ module.exports = {
   sanitizeSocialLinks,
   sanitizeSkills,
   sanitizeSeo,
+  sanitizeDeveloperTheme,
   sanitizeProjects,
   sanitizeTestimonials,
   sanitizeHowIWork,

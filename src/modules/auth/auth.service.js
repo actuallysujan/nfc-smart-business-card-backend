@@ -16,12 +16,22 @@ const {
   sanitizeSocialLinks,
   sanitizeSkills,
   sanitizeSeo,
+  sanitizeDeveloperTheme,
   sanitizeProjects,
   sanitizeTestimonials,
   sanitizeHowIWork,
   sanitizeArticles,
   sanitizeExperiments,
 } = require("../../utils/portfolioSanitizers");
+const {
+  formatMediaItems,
+  sortExperience,
+  sortEducation,
+  sortProjects,
+  computeRoleExperienceYears,
+  buildPeopleView,
+  buildDeveloperView,
+} = require("../../utils/profileViews");
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -152,13 +162,7 @@ const sanitizeEducationList = (items) => {
   return sanitized;
 };
 
-const formatImages = (images = []) =>
-  images.map((img) => ({
-    _id: img._id,
-    url: img.url,
-    caption: img.caption || "",
-    uploadedAt: img.uploadedAt,
-  }));
+const formatImages = (images = []) => formatMediaItems(images);
 
 const parseArrayField = (value, fieldKey, label) => {
   let parsed = value;
@@ -349,36 +353,52 @@ const getAllUsers = async () => {
   return formattedUsers;
 };
 
-const formatPublicProfile = (user) => ({
-  userId: user.userId || user._id,
-  name: user.name,
-  fullName: user.name,
-  lastName: user.lastName || "",
-  email: user.email,
-  bio: user.bio || "",
-  valueStatement: user.valueStatement || "",
-  location: user.location || "",
-  availability: user.availability || "",
-  whatImGoodAt: user.whatImGoodAt || "",
-  nowLine: user.nowLine || "",
-  mobileNumber: user.mobileNumber || "",
-  permanentAddress: user.permanentAddress || "",
-  profileImage: user.profileImage || "",
-  resumeUrl: user.resumeUrl || "",
-  resumeFilename: user.resumeFilename || "",
-  socialLinks: user.socialLinks || {},
-  skills: user.skills || { development: [], design: [], tools: [] },
-  images: formatImages(user.images),
-  projects: user.projects || [],
-  currentPosition: user.currentPosition || "",
-  experience: user.experience || [],
-  education: user.education || [],
-  testimonials: user.testimonials || [],
-  howIWork: user.howIWork || [],
-  articles: user.articles || [],
-  experiments: user.experiments || [],
-  seo: user.seo || { metaTitle: "", metaDescription: "", socialShareImage: "" },
-});
+const formatPublicProfile = (user) => {
+  const sortedExperience = sortExperience(user.experience || []);
+  const { currentRoleExperienceYears, totalExperienceYears } =
+    computeRoleExperienceYears(user, sortedExperience);
+
+  return {
+    userId: user.userId || user._id,
+    name: user.name,
+    fullName: user.name,
+    lastName: user.lastName || "",
+    email: user.email,
+    defaultView: user.defaultView || "people",
+    bio: user.bio || "",
+    personalBio: user.personalBio || "",
+    whatIDoInLife: user.whatIDoInLife || "",
+    personalLocation: user.personalLocation || "",
+    valueStatement: user.valueStatement || "",
+    location: user.location || "",
+    availability: user.availability || "",
+    whatImGoodAt: user.whatImGoodAt || "",
+    nowLine: user.nowLine || "",
+    mobileNumber: user.mobileNumber || "",
+    permanentAddress: user.permanentAddress || "",
+    profileImage: user.profileImage || "",
+    resumeUrl: user.resumeUrl || "",
+    resumeFilename: user.resumeFilename || "",
+    currentRoleExperienceYears,
+    totalExperienceYears,
+    socialLinks: user.socialLinks || {},
+    skills: user.skills || { development: [], design: [], tools: [] },
+    images: formatImages(user.images),
+    projects: sortProjects(user.projects || []),
+    currentPosition: user.currentPosition || "",
+    experience: sortedExperience,
+    education: sortEducation(user.education || []),
+    testimonials: user.testimonials || [],
+    howIWork: user.howIWork || [],
+    articles: user.articles || [],
+    experiments: user.experiments || [],
+    seo: user.seo || { metaTitle: "", metaDescription: "", socialShareImage: "" },
+    views: {
+      people: buildPeopleView(user),
+      developer: buildDeveloperView(user),
+    },
+  };
+};
 
 const getUserById = async (userId) => {
   if (!isValidUserIdentifier(userId)) {
@@ -389,11 +409,27 @@ const getUserById = async (userId) => {
   return user;
 };
 
-const getPublicUserProfile = async (userId) => {
+const getPublicUserProfile = async (userId, viewMode = null) => {
   const user = await getUserById(userId);
   if (!user.isActive) {
     throw createServiceError("User not found.", 404, "USER_NOT_FOUND");
   }
+
+  if (viewMode !== null && viewMode !== undefined && viewMode !== "") {
+    const normalizedView = String(viewMode).trim().toLowerCase();
+    if (normalizedView === "people") {
+      return buildPeopleView(user);
+    }
+    if (normalizedView === "developer") {
+      return buildDeveloperView(user);
+    }
+    throw createServiceError(
+      "View must be either 'people' or 'developer'.",
+      400,
+      "INVALID_VIEW"
+    );
+  }
+
   return formatPublicProfile(user);
 };
 
@@ -568,6 +604,12 @@ const updateOwnProfile = async (
     lastName,
     email,
     bio,
+    personalBio,
+    whatIDoInLife,
+    personalLocation,
+    defaultView,
+    currentRoleExperienceYears,
+    totalExperienceYears,
     valueStatement,
     location,
     availability,
@@ -586,6 +628,7 @@ const updateOwnProfile = async (
     articles,
     experiments,
     seo,
+    developerTheme,
   } = data;
 
   const fields = {};
@@ -603,6 +646,54 @@ const updateOwnProfile = async (
       fields.bio = "Bio must be 1500 characters or fewer.";
     } else {
       updateData.bio = sanitizeText(bio, { maxLength: 1500 });
+    }
+  }
+  if (personalBio !== undefined) {
+    if (typeof personalBio !== "string") {
+      fields.personalBio = "Personal bio must be text.";
+    } else if (personalBio.trim().length > 1500) {
+      fields.personalBio = "Personal bio must be 1500 characters or fewer.";
+    } else {
+      updateData.personalBio = sanitizeText(personalBio, { maxLength: 1500 });
+    }
+  }
+  if (whatIDoInLife !== undefined) {
+    updateData.whatIDoInLife = sanitizeText(whatIDoInLife, { maxLength: 200 });
+  }
+  if (personalLocation !== undefined) {
+    updateData.personalLocation = sanitizeText(personalLocation, { maxLength: 150 });
+  }
+  if (defaultView !== undefined) {
+    if (defaultView !== "people" && defaultView !== "developer") {
+      fields.defaultView = "Default view must be 'people' or 'developer'.";
+    } else {
+      updateData.defaultView = defaultView;
+    }
+  }
+  if (currentRoleExperienceYears !== undefined) {
+    if (currentRoleExperienceYears === null || currentRoleExperienceYears === "") {
+      updateData.currentRoleExperienceYears = null;
+    } else {
+      const years = Number(currentRoleExperienceYears);
+      if (Number.isNaN(years) || years < 0 || years > 80) {
+        fields.currentRoleExperienceYears =
+          "Current role experience years must be a number between 0 and 80.";
+      } else {
+        updateData.currentRoleExperienceYears = years;
+      }
+    }
+  }
+  if (totalExperienceYears !== undefined) {
+    if (totalExperienceYears === null || totalExperienceYears === "") {
+      updateData.totalExperienceYears = null;
+    } else {
+      const years = Number(totalExperienceYears);
+      if (Number.isNaN(years) || years < 0 || years > 80) {
+        fields.totalExperienceYears =
+          "Total experience years must be a number between 0 and 80.";
+      } else {
+        updateData.totalExperienceYears = years;
+      }
     }
   }
   if (valueStatement !== undefined) {
@@ -665,7 +756,6 @@ const updateOwnProfile = async (
   const structuredParsers = [
     ["experience", experience, () => sanitizeExperienceList(parseArrayField(experience, "experience", "Experience"))],
     ["education", education, () => sanitizeEducationList(parseArrayField(education, "education", "Education"))],
-    ["socialLinks", socialLinks, () => sanitizeSocialLinks(socialLinks)],
     ["skills", skills, () => sanitizeSkills(skills)],
     ["projects", projects, () => sanitizeProjects(projects)],
     ["testimonials", testimonials, () => sanitizeTestimonials(testimonials)],
@@ -683,6 +773,30 @@ const updateOwnProfile = async (
         if (file) await cleanupUploadedFiles([file]);
         throw err;
       }
+    }
+  }
+
+  if (socialLinks !== undefined) {
+    try {
+      const cleanLinks = sanitizeSocialLinks(socialLinks);
+      for (const [k, v] of Object.entries(cleanLinks)) {
+        updateData[`socialLinks.${k}`] = v;
+      }
+    } catch (err) {
+      if (file) await cleanupUploadedFiles([file]);
+      throw err;
+    }
+  }
+
+  if (developerTheme !== undefined) {
+    try {
+      const cleanTheme = sanitizeDeveloperTheme(developerTheme);
+      for (const [k, v] of Object.entries(cleanTheme)) {
+        updateData[`developerTheme.${k}`] = v;
+      }
+    } catch (err) {
+      if (file) await cleanupUploadedFiles([file]);
+      throw err;
     }
   }
 
@@ -809,6 +923,7 @@ const addImages = async (userId, files = [], captionsInput) => {
       return {
         url,
         publicId,
+        mediaType: "image",
         caption: sanitizeText(rawCaption, { maxLength: 200 }),
       };
     })
@@ -1128,6 +1243,319 @@ const deleteOwnMessage = async (userId, messageId) => {
   return msg;
 };
 
+const addVideo = async (userId, file, captionInput = "") => {
+  if (!file) {
+    throw createServiceError(
+      "Please select a video file to upload.",
+      400,
+      "FILE_REQUIRED",
+      { video: "Video file is required." }
+    );
+  }
+
+  const existingUser = await authRepo.findById(userId);
+  if (!existingUser) {
+    await cleanupUploadedFiles([file]);
+    throw createServiceError("User not found.", 404, "USER_NOT_FOUND");
+  }
+
+  const existingVideos = (existingUser.images || []).filter(
+    (item) => item.mediaType === "video"
+  );
+
+  const uploaded = await saveUploadedFile(file, "videos", existingUser._id);
+  const videoDoc = {
+    url: uploaded.url,
+    publicId: uploaded.publicId,
+    mediaType: "video",
+    caption: sanitizeText(String(captionInput || ""), { maxLength: 200 }),
+  };
+
+  let updatedUser;
+  try {
+    updatedUser = await authRepo.addUserImages(userId, [videoDoc]);
+  } catch (err) {
+    await deleteStoredImage(uploaded.publicId, uploaded.url);
+    throw err;
+  }
+
+  for (const oldVideo of existingVideos) {
+    updatedUser = await authRepo.removeUserImage(userId, oldVideo._id);
+    await deleteStoredImage(oldVideo.publicId, oldVideo.url);
+  }
+
+  return {
+    user: updatedUser,
+    images: formatImages(updatedUser.images),
+  };
+};
+
+const addUserVideoByAdmin = async (
+  targetUserId,
+  file,
+  captionInput = "",
+  actorUser = null
+) => {
+  let targetUser;
+  try {
+    targetUser = await ensureCanEditUser(targetUserId, actorUser);
+  } catch (err) {
+    if (file) await cleanupUploadedFiles([file]);
+    throw err;
+  }
+  return addVideo(targetUser._id, file, captionInput);
+};
+
+const pickAllowedSocialKeys = (source, allowedKeys) => {
+  if (!source || typeof source !== "object") return undefined;
+  const parsed =
+    typeof source === "string"
+      ? (() => {
+          try {
+            return JSON.parse(source);
+          } catch {
+            return {};
+          }
+        })()
+      : source;
+  const subset = {};
+  for (const key of allowedKeys) {
+    if (parsed[key] !== undefined) subset[key] = parsed[key];
+  }
+  return Object.keys(subset).length > 0 ? subset : undefined;
+};
+
+const PEOPLE_SOCIAL_KEYS = [
+  "facebook",
+  "instagram",
+  "whatsapp",
+  "twitter",
+  "youtube",
+];
+
+const DEVELOPER_SOCIAL_KEYS = [
+  "github",
+  "linkedin",
+  "naukri",
+  "behance",
+  "dribbble",
+  "website",
+  "calendly",
+];
+
+const buildPeopleUpdatePayload = (data = {}) => {
+  const payload = {};
+  if (data.name !== undefined) payload.name = data.name;
+  if (data.lastName !== undefined) payload.lastName = data.lastName;
+  if (data.whatIDoInLife !== undefined || data.whatIDo !== undefined) {
+    payload.whatIDoInLife = data.whatIDoInLife ?? data.whatIDo;
+  }
+  if (data.personalBio !== undefined || data.about !== undefined) {
+    payload.personalBio = data.personalBio ?? data.about;
+  }
+  if (data.personalLocation !== undefined || data.location !== undefined) {
+    payload.personalLocation = data.personalLocation ?? data.location;
+  }
+  if (data.defaultView !== undefined) payload.defaultView = data.defaultView;
+
+  const rawSocial = data.socialAccounts ?? data.socialLinks;
+  const filteredSocial = pickAllowedSocialKeys(rawSocial, PEOPLE_SOCIAL_KEYS);
+  if (filteredSocial) payload.socialLinks = filteredSocial;
+
+  return payload;
+};
+
+const buildDeveloperUpdatePayload = (data = {}) => {
+  const home = data.home && typeof data.home === "object" ? data.home : {};
+  const about = data.about && typeof data.about === "object" ? data.about : {};
+  const career = data.career && typeof data.career === "object" ? data.career : {};
+  const qualification =
+    data.qualification && typeof data.qualification === "object"
+      ? data.qualification
+      : {};
+  const contact =
+    data.contact && typeof data.contact === "object" ? data.contact : {};
+
+  const payload = {};
+
+  // Home tab fields
+  if (data.name !== undefined || home.name !== undefined) {
+    payload.name = data.name ?? home.name;
+  }
+  if (data.lastName !== undefined || home.lastName !== undefined) {
+    payload.lastName = data.lastName ?? home.lastName;
+  }
+  if (
+    data.currentPosition !== undefined ||
+    home.title !== undefined ||
+    home.currentPosition !== undefined
+  ) {
+    payload.currentPosition =
+      data.currentPosition ?? home.title ?? home.currentPosition;
+  }
+  if (data.valueStatement !== undefined || home.valueStatement !== undefined) {
+    payload.valueStatement = data.valueStatement ?? home.valueStatement;
+  }
+  if (data.defaultView !== undefined) payload.defaultView = data.defaultView;
+
+  // About tab fields
+  if (data.bio !== undefined || about.bio !== undefined) {
+    payload.bio = data.bio ?? about.bio;
+  }
+  if (data.whatImGoodAt !== undefined || about.whatImGoodAt !== undefined) {
+    payload.whatImGoodAt = data.whatImGoodAt ?? about.whatImGoodAt;
+  }
+  if (data.nowLine !== undefined || about.nowLine !== undefined) {
+    payload.nowLine = data.nowLine ?? about.nowLine;
+  }
+  if (
+    data.location !== undefined ||
+    about.location !== undefined ||
+    home.location !== undefined
+  ) {
+    payload.location = data.location ?? about.location ?? home.location;
+  }
+  if (
+    data.availability !== undefined ||
+    about.availability !== undefined ||
+    home.availability !== undefined
+  ) {
+    payload.availability =
+      data.availability ?? about.availability ?? home.availability;
+  }
+  if (data.testimonials !== undefined || about.testimonials !== undefined) {
+    payload.testimonials = data.testimonials ?? about.testimonials;
+  }
+  if (data.howIWork !== undefined || about.howIWork !== undefined) {
+    payload.howIWork = data.howIWork ?? about.howIWork;
+  }
+  if (data.articles !== undefined || about.articles !== undefined) {
+    payload.articles = data.articles ?? about.articles;
+  }
+  if (data.experiments !== undefined || about.experiments !== undefined) {
+    payload.experiments = data.experiments ?? about.experiments;
+  }
+
+  // Career tab fields
+  if (
+    data.currentRoleExperienceYears !== undefined ||
+    career.currentRoleExperienceYears !== undefined ||
+    home.currentRoleExperienceYears !== undefined
+  ) {
+    payload.currentRoleExperienceYears =
+      data.currentRoleExperienceYears ??
+      career.currentRoleExperienceYears ??
+      home.currentRoleExperienceYears;
+  }
+  if (
+    data.totalExperienceYears !== undefined ||
+    career.totalExperienceYears !== undefined ||
+    home.totalExperienceYears !== undefined
+  ) {
+    payload.totalExperienceYears =
+      data.totalExperienceYears ??
+      career.totalExperienceYears ??
+      home.totalExperienceYears;
+  }
+  if (data.experience !== undefined || career.experience !== undefined) {
+    payload.experience = data.experience ?? career.experience;
+  }
+
+  // Qualification tab fields
+  if (data.education !== undefined || qualification.education !== undefined) {
+    payload.education = data.education ?? qualification.education;
+  }
+
+  // Skills & Projects tabs
+  if (data.skills !== undefined) payload.skills = data.skills;
+  if (data.projects !== undefined) payload.projects = data.projects;
+
+  // Contact tab fields
+  if (data.mobileNumber !== undefined || contact.mobileNumber !== undefined) {
+    payload.mobileNumber = data.mobileNumber ?? contact.mobileNumber;
+  }
+  if (data.permanentAddress !== undefined) {
+    payload.permanentAddress = data.permanentAddress;
+  }
+  const rawSocial = data.socialLinks ?? (Object.keys(contact).length ? contact : undefined);
+  const filteredSocial = pickAllowedSocialKeys(rawSocial, DEVELOPER_SOCIAL_KEYS);
+  if (filteredSocial) payload.socialLinks = filteredSocial;
+
+  // SEO & Theme (white / light-blue UI customization)
+  if (data.seo !== undefined) payload.seo = data.seo;
+  if (data.developerTheme !== undefined || data.theme !== undefined) {
+    payload.developerTheme = data.developerTheme ?? data.theme;
+  }
+
+  return payload;
+};
+
+const updatePeopleProfile = async (userId, data = {}, file = null) => {
+  const payload = buildPeopleUpdatePayload(data);
+  if (Object.keys(payload).length === 0 && !file) {
+    throw createServiceError(
+      "Please provide at least one People View field or file to update.",
+      400,
+      "NO_DATA_PROVIDED"
+    );
+  }
+  return updateOwnProfile(userId, payload, file);
+};
+
+const updateDeveloperProfile = async (
+  userId,
+  data = {},
+  file = null,
+  options = {}
+) => {
+  const payload = buildDeveloperUpdatePayload(data);
+  if (options.allowEmail && data.email !== undefined) {
+    payload.email = data.email;
+  }
+  if (Object.keys(payload).length === 0 && !file) {
+    throw createServiceError(
+      "Please provide at least one Developer View field or file to update.",
+      400,
+      "NO_DATA_PROVIDED"
+    );
+  }
+  return updateOwnProfile(userId, payload, file, options);
+};
+
+const updateUserPeopleProfileByAdmin = async (
+  targetUserId,
+  data = {},
+  file = null,
+  actorUser = null
+) => {
+  let targetUser;
+  try {
+    targetUser = await ensureCanEditUser(targetUserId, actorUser);
+  } catch (err) {
+    if (file) await cleanupUploadedFiles([file]);
+    throw err;
+  }
+  return updatePeopleProfile(targetUser._id, data, file);
+};
+
+const updateUserDeveloperProfileByAdmin = async (
+  targetUserId,
+  data = {},
+  file = null,
+  actorUser = null
+) => {
+  let targetUser;
+  try {
+    targetUser = await ensureCanEditUser(targetUserId, actorUser);
+  } catch (err) {
+    if (file) await cleanupUploadedFiles([file]);
+    throw err;
+  }
+  return updateDeveloperProfile(targetUser._id, data, file, {
+    allowEmail: true,
+  });
+};
+
 module.exports = {
   login,
   registerSuperAdmin,
@@ -1142,10 +1570,13 @@ module.exports = {
   activateUser,
   deleteUser,
   updateOwnProfile,
+  updatePeopleProfile,
+  updateDeveloperProfile,
   updateProfilePicture,
   deleteProfilePicture,
   getOwnImages,
   addImages,
+  addVideo,
   updateImageCaption,
   deleteImage,
   updateResume,
@@ -1156,9 +1587,12 @@ module.exports = {
   markMessageRead,
   deleteOwnMessage,
   updateUserProfileByAdmin,
+  updateUserPeopleProfileByAdmin,
+  updateUserDeveloperProfileByAdmin,
   updateUserPictureByAdmin,
   deleteUserPictureByAdmin,
   addUserImagesByAdmin,
+  addUserVideoByAdmin,
   updateUserImageCaptionByAdmin,
   deleteUserImageByAdmin,
   updateUserResumeByAdmin,

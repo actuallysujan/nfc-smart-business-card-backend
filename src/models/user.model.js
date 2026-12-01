@@ -34,6 +34,16 @@ const userSchema = new mongoose.Schema(
       required: true,
     },
     bio: { type: String, maxlength: 1500, default: "" },
+    personalBio: { type: String, maxlength: 1500, default: "" },
+    whatIDoInLife: { type: String, maxlength: 200, default: "" },
+    personalLocation: { type: String, maxlength: 150, default: "" },
+    defaultView: {
+      type: String,
+      enum: ["people", "developer"],
+      default: "people",
+    },
+    currentRoleExperienceYears: { type: Number, min: 0, default: null },
+    totalExperienceYears: { type: Number, min: 0, default: null },
     valueStatement: { type: String, maxlength: 300, default: "" },
     location: { type: String, maxlength: 150, default: "" },
     availability: { type: String, maxlength: 120, default: "" },
@@ -89,11 +99,16 @@ const userSchema = new mongoose.Schema(
     socialLinks: {
       linkedin: { type: String, default: "" },
       github: { type: String, default: "" },
+      naukri: { type: String, default: "" },
       behance: { type: String, default: "" },
       dribbble: { type: String, default: "" },
       website: { type: String, default: "" },
       whatsapp: { type: String, default: "" },
       calendly: { type: String, default: "" },
+      facebook: { type: String, default: "" },
+      instagram: { type: String, default: "" },
+      twitter: { type: String, default: "" },
+      youtube: { type: String, default: "" },
     },
     skills: {
       development: { type: [String], default: [] },
@@ -109,6 +124,11 @@ const userSchema = new mongoose.Schema(
         publicId: {
           type: String,
           default: "",
+        },
+        mediaType: {
+          type: String,
+          enum: ["image", "video"],
+          default: "image",
         },
         caption: {
           type: String,
@@ -254,6 +274,18 @@ const userSchema = new mongoose.Schema(
       metaTitle: { type: String, default: "", maxlength: 120 },
       metaDescription: { type: String, default: "", maxlength: 300 },
       socialShareImage: { type: String, default: "" },
+    },
+
+    // Developer View theme settings (white & light blue default)
+    developerTheme: {
+      background: { type: String, default: "#ffffff" },
+      surfaceGradient: {
+        type: String,
+        default: "linear-gradient(135deg, #ffffff 0%, #e0f2fe 55%, #ecfdf5 100%)",
+      },
+      primaryAccent: { type: String, default: "#0284c7" },
+      pillActiveBg: { type: String, default: "#e0f2fe" },
+      pillActiveText: { type: String, default: "#0284c7" },
     },
 
     // Track who created this user (for SUPER_ADMIN tracking)

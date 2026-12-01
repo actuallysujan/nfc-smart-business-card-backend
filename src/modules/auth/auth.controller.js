@@ -1,40 +1,64 @@
 const authService = require("./auth.service");
 const { AppError } = require("../../utils/apiResponse");
+const {
+  sortExperience,
+  sortEducation,
+  sortProjects,
+  computeRoleExperienceYears,
+  buildPeopleView,
+  buildDeveloperView,
+} = require("../../utils/profileViews");
 
-const formatProfileResponse = (user) => ({
-  userId: user.userId || user._id,
-  fullName: user.name,
-  lastName: user.lastName,
-  email: user.email,
-  bio: user.bio,
-  valueStatement: user.valueStatement || "",
-  location: user.location || "",
-  availability: user.availability || "",
-  whatImGoodAt: user.whatImGoodAt || "",
-  nowLine: user.nowLine || "",
-  mobileNumber: user.mobileNumber,
-  permanentAddress: user.permanentAddress,
-  profileImage: user.profileImage || "",
-  resumeUrl: user.resumeUrl || "",
-  resumeFilename: user.resumeFilename || "",
-  socialLinks: user.socialLinks || {},
-  skills: user.skills || { development: [], design: [], tools: [] },
-  images: authService.formatImages(user.images),
-  projects: user.projects || [],
-  role: user.role,
-  currentPosition: user.currentPosition,
-  experience: user.experience,
-  education: user.education,
-  testimonials: user.testimonials || [],
-  howIWork: user.howIWork || [],
-  articles: user.articles || [],
-  experiments: user.experiments || [],
-  seo: user.seo || { metaTitle: "", metaDescription: "", socialShareImage: "" },
-  isActive: user.isActive,
-  createdBy: user.createdBy,
-  createdAt: user.createdAt,
-  updatedAt: user.updatedAt,
-});
+const formatProfileResponse = (user) => {
+  const sortedExperience = sortExperience(user.experience || []);
+  const { currentRoleExperienceYears, totalExperienceYears } =
+    computeRoleExperienceYears(user, sortedExperience);
+
+  return {
+    userId: user.userId || user._id,
+    fullName: user.name,
+    lastName: user.lastName,
+    email: user.email,
+    defaultView: user.defaultView || "people",
+    bio: user.bio,
+    personalBio: user.personalBio || "",
+    whatIDoInLife: user.whatIDoInLife || "",
+    personalLocation: user.personalLocation || "",
+    valueStatement: user.valueStatement || "",
+    location: user.location || "",
+    availability: user.availability || "",
+    whatImGoodAt: user.whatImGoodAt || "",
+    nowLine: user.nowLine || "",
+    mobileNumber: user.mobileNumber,
+    permanentAddress: user.permanentAddress,
+    profileImage: user.profileImage || "",
+    resumeUrl: user.resumeUrl || "",
+    resumeFilename: user.resumeFilename || "",
+    currentRoleExperienceYears,
+    totalExperienceYears,
+    socialLinks: user.socialLinks || {},
+    skills: user.skills || { development: [], design: [], tools: [] },
+    images: authService.formatImages(user.images),
+    projects: sortProjects(user.projects || []),
+    role: user.role,
+    currentPosition: user.currentPosition,
+    experience: sortedExperience,
+    education: sortEducation(user.education || []),
+    testimonials: user.testimonials || [],
+    howIWork: user.howIWork || [],
+    articles: user.articles || [],
+    experiments: user.experiments || [],
+    seo: user.seo || { metaTitle: "", metaDescription: "", socialShareImage: "" },
+    views: {
+      people: buildPeopleView(user),
+      developer: buildDeveloperView(user),
+    },
+    isActive: user.isActive,
+    createdBy: user.createdBy,
+    createdAt: user.createdAt,
+    updatedAt: user.updatedAt,
+  };
+};
 
 const formatBasicUser = (user) => ({
   userId: user.userId || user._id,
@@ -71,9 +95,43 @@ const registerSuperAdmin = async (req, res, next) => {
 
 const getPublicUserProfile = async (req, res, next) => {
   try {
-    const user = await authService.getPublicUserProfile(req.params.userId);
+    const view = req.query?.view;
+    const user = await authService.getPublicUserProfile(req.params.userId, view);
     return res.json({
       message: "Public profile retrieved successfully",
+      ...(view ? { view: String(view).trim().toLowerCase() } : {}),
+      user,
+    });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+const getPublicPeopleProfile = async (req, res, next) => {
+  try {
+    const user = await authService.getPublicUserProfile(
+      req.params.userId,
+      "people"
+    );
+    return res.json({
+      message: "Public people profile retrieved successfully",
+      view: "people",
+      user,
+    });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+const getPublicDeveloperProfile = async (req, res, next) => {
+  try {
+    const user = await authService.getPublicUserProfile(
+      req.params.userId,
+      "developer"
+    );
+    return res.json({
+      message: "Public developer profile retrieved successfully",
+      view: "developer",
       user,
     });
   } catch (error) {
@@ -620,11 +678,178 @@ const deleteOwnMessage = async (req, res, next) => {
   }
 };
 
+const uploadGalleryVideo = async (req, res, next) => {
+  try {
+    const result = await authService.addVideo(
+      req.user._id,
+      req.file,
+      req.body?.caption
+    );
+    return res.status(201).json({
+      message: "Video uploaded successfully",
+      count: result.images.length,
+      images: result.images,
+    });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+const uploadUserGalleryVideo = async (req, res, next) => {
+  try {
+    const result = await authService.addUserVideoByAdmin(
+      req.params.userId,
+      req.file,
+      req.body?.caption,
+      req.user
+    );
+    return res.status(201).json({
+      message: "User video uploaded successfully",
+      count: result.images.length,
+      images: result.images,
+    });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+const getOwnPeopleProfile = async (req, res, next) => {
+  try {
+    const user = await authService.getUserById(req.user._id);
+    return res.json({
+      message: "People profile retrieved successfully",
+      view: "people",
+      profile: buildPeopleView(user),
+      user: formatProfileResponse(user),
+    });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+const updateOwnPeopleProfile = async (req, res, next) => {
+  try {
+    const user = await authService.updatePeopleProfile(
+      req.user._id,
+      req.body,
+      req.file
+    );
+    return res.json({
+      message: "People profile updated successfully",
+      view: "people",
+      profile: buildPeopleView(user),
+      user: formatProfileResponse(user),
+    });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+const getOwnDeveloperProfile = async (req, res, next) => {
+  try {
+    const user = await authService.getUserById(req.user._id);
+    return res.json({
+      message: "Developer profile retrieved successfully",
+      view: "developer",
+      profile: buildDeveloperView(user),
+      user: formatProfileResponse(user),
+    });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+const updateOwnDeveloperProfile = async (req, res, next) => {
+  try {
+    const user = await authService.updateDeveloperProfile(
+      req.user._id,
+      req.body,
+      req.file
+    );
+    return res.json({
+      message: "Developer profile updated successfully",
+      view: "developer",
+      profile: buildDeveloperView(user),
+      user: formatProfileResponse(user),
+    });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+const getUserPeopleProfile = async (req, res, next) => {
+  try {
+    const user = await authService.getUserById(req.params.userId);
+    return res.json({
+      message: "User people profile retrieved successfully",
+      view: "people",
+      profile: buildPeopleView(user),
+      user: formatProfileResponse(user),
+    });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+const updateUserPeopleProfile = async (req, res, next) => {
+  try {
+    const user = await authService.updateUserPeopleProfileByAdmin(
+      req.params.userId,
+      req.body,
+      req.file,
+      req.user
+    );
+    return res.json({
+      message: "User people profile updated successfully",
+      view: "people",
+      profile: buildPeopleView(user),
+      user: formatProfileResponse(user),
+    });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+const getUserDeveloperProfile = async (req, res, next) => {
+  try {
+    const user = await authService.getUserById(req.params.userId);
+    return res.json({
+      message: "User developer profile retrieved successfully",
+      view: "developer",
+      profile: buildDeveloperView(user),
+      user: formatProfileResponse(user),
+    });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+const updateUserDeveloperProfile = async (req, res, next) => {
+  try {
+    const user = await authService.updateUserDeveloperProfileByAdmin(
+      req.params.userId,
+      req.body,
+      req.file,
+      req.user
+    );
+    return res.json({
+      message: "User developer profile updated successfully",
+      view: "developer",
+      profile: buildDeveloperView(user),
+      user: formatProfileResponse(user),
+    });
+  } catch (error) {
+    return next(error);
+  }
+};
+
 module.exports = {
   // Public
   login,
   registerSuperAdmin,
   getPublicUserProfile,
+  getPublicPeopleProfile,
+  getPublicDeveloperProfile,
   submitContactMessage,
 
   // Super Admin only
@@ -636,9 +861,14 @@ module.exports = {
   getAllUsers,
   getUserById,
   updateUserProfile,
+  getUserPeopleProfile,
+  updateUserPeopleProfile,
+  getUserDeveloperProfile,
+  updateUserDeveloperProfile,
   uploadUserProfilePicture,
   deleteUserProfilePicture,
   uploadUserImages,
+  uploadUserGalleryVideo,
   updateUserImageCaption,
   deleteUserImage,
   uploadUserResume,
@@ -651,10 +881,15 @@ module.exports = {
   // All authenticated
   getOwnProfile,
   updateOwnProfile,
+  getOwnPeopleProfile,
+  updateOwnPeopleProfile,
+  getOwnDeveloperProfile,
+  updateOwnDeveloperProfile,
   uploadProfilePicture,
   deleteProfilePicture,
   getOwnImages,
   uploadImages,
+  uploadGalleryVideo,
   updateImageCaption,
   deleteImage,
   uploadResume,

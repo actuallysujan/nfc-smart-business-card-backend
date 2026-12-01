@@ -9,6 +9,7 @@ const { AppError } = require("../utils/apiResponse");
 
 const UPLOADS_ROOT = path.resolve(__dirname, "../../uploads");
 const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024; // 5MB
+const MAX_VIDEO_SIZE_BYTES = 15 * 1024 * 1024; // 15MB (fits safely within 16MB MongoDB doc limit)
 const MAX_GALLERY_FILES = 10;
 const ALLOWED_MIME_TYPES = new Set([
   "image/jpeg",
@@ -18,6 +19,12 @@ const ALLOWED_MIME_TYPES = new Set([
   "image/webp",
 ]);
 const ALLOWED_EXTENSIONS = /\.(jpeg|jpg|png|gif|webp)$/i;
+const ALLOWED_VIDEO_MIME_TYPES = new Set([
+  "video/mp4",
+  "video/webm",
+  "video/quicktime",
+]);
+const ALLOWED_VIDEO_EXTENSIONS = /\.(mp4|webm|mov)$/i;
 
 const isCloudinaryConfigured = () =>
   Boolean(
@@ -36,20 +43,35 @@ if (isCloudinaryConfigured()) {
 
 const createStorage = (folder) => {
   if (isCloudinaryConfigured()) {
-    const isResume = folder === "resumes";
+    if (folder === "resumes") {
+      return new CloudinaryStorage({
+        cloudinary,
+        params: {
+          folder: `nfc-smart-business-card/${folder}`,
+          resource_type: "raw",
+          allowed_formats: ["pdf"],
+        },
+      });
+    }
+    if (folder === "videos") {
+      return new CloudinaryStorage({
+        cloudinary,
+        params: {
+          folder: `nfc-smart-business-card/${folder}`,
+          resource_type: "video",
+          allowed_formats: ["mp4", "webm", "mov"],
+        },
+      });
+    }
     return new CloudinaryStorage({
       cloudinary,
       params: {
         folder: `nfc-smart-business-card/${folder}`,
-        ...(isResume
-          ? { resource_type: "raw", allowed_formats: ["pdf"] }
-          : {
-              allowed_formats: ["jpg", "jpeg", "png", "gif", "webp"],
-              transformation:
-                folder === "profiles"
-                  ? [{ width: 500, height: 500, crop: "limit" }]
-                  : [{ width: 1600, height: 1600, crop: "limit" }],
-            }),
+        allowed_formats: ["jpg", "jpeg", "png", "gif", "webp"],
+        transformation:
+          folder === "profiles"
+            ? [{ width: 500, height: 500, crop: "limit" }]
+            : [{ width: 1600, height: 1600, crop: "limit" }],
       },
     });
   }
@@ -99,6 +121,26 @@ const pdfFileFilter = (req, file, cb) => {
   );
 };
 
+const videoFileFilter = (req, file, cb) => {
+  const hasValidMime = ALLOWED_VIDEO_MIME_TYPES.has(file.mimetype);
+  const hasValidExt = ALLOWED_VIDEO_EXTENSIONS.test(file.originalname || "");
+
+  if (hasValidMime && hasValidExt) {
+    return cb(null, true);
+  }
+
+  return cb(
+    new AppError("Only video files (mp4, webm, mov) are allowed.", {
+      statusCode: 400,
+      code: "INVALID_FILE_TYPE",
+      fields: {
+        [file.fieldname || "video"]:
+          "Only mp4, webm, and mov video files are allowed.",
+      },
+    })
+  );
+};
+
 const createUploader = (folder, fileFilter = imageFileFilter, maxBytes = MAX_FILE_SIZE_BYTES) =>
   multer({
     storage: createStorage(folder),
@@ -116,6 +158,15 @@ const galleryUploader = createUploader("images").fields([
   { name: "image", maxCount: MAX_GALLERY_FILES },
 ]);
 
+const videoUploader = createUploader(
+  "videos",
+  videoFileFilter,
+  MAX_VIDEO_SIZE_BYTES
+).fields([
+  { name: "video", maxCount: 1 },
+  { name: "file", maxCount: 1 },
+]);
+
 const resumeUploader = createUploader(
   "resumes",
   pdfFileFilter,
@@ -124,6 +175,21 @@ const resumeUploader = createUploader(
   { name: "resume", maxCount: 1 },
   { name: "file", maxCount: 1 },
 ]);
+
+/**
+ * Middleware to parse a single video file from `video` or `file`.
+ */
+const handleVideoUpload = (req, res, next) => {
+  videoUploader(req, res, (err) => {
+    if (err) return next(err);
+
+    const file = req.files?.video?.[0] || req.files?.file?.[0] || req.file || null;
+    if (file) {
+      req.file = file;
+    }
+    return next();
+  });
+};
 
 /**
  * Middleware to parse a single PDF resume from `resume` or `file`.
@@ -285,6 +351,7 @@ module.exports = {
   uploadProfilePicture: handleProfileUpload(false),
   uploadOptionalProfilePicture: handleProfileUpload(true),
   uploadGalleryImages: handleGalleryUpload,
+  uploadVideo: handleVideoUpload,
   uploadResume: handleResumeUpload,
   saveUploadedFile,
   cleanupUnsavedFiles,

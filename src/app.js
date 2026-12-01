@@ -174,7 +174,7 @@ app.use((err, req, res, next) => {
       statusCode: 400,
       code: isTooLarge ? "FILE_TOO_LARGE" : "UPLOAD_ERROR",
       message: isTooLarge
-        ? "File size exceeds the 5MB limit."
+        ? "Uploaded file exceeds the allowed size limit."
         : err.message,
       fields: err.field ? { [err.field]: err.message } : null,
     });
