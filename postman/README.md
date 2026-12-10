@@ -88,6 +88,7 @@ All API routes are mounted under `/api/v1/auth` and `/api/v1/media` (plus `/uplo
 | --- | --- | --- | --- |
 | `GET` | `/api/v1/auth/profile` | Bearer Token | Get your own profile |
 | `PUT` | `/api/v1/auth/profile` | Bearer Token | Update profile fields (JSON or `form-data` with optional `profileImage`) |
+| `PATCH` | `/api/v1/auth/profile/password` | Bearer Token | Change your own password (`{ currentPassword, newPassword }`) |
 | `GET` / `PUT` | `/api/v1/auth/profile/people` | Bearer Token | Get or update **People View** fields only (keeps Developer View fields intact) |
 | `GET` / `PUT` | `/api/v1/auth/profile/developer` | Bearer Token | Get or update **Developer View** fields (supports 7 sections: `home`, `about`, `career`, `qualification`, `skills`, `projects`, `contact`, `theme`) |
 
@@ -195,10 +196,11 @@ Supported formats: `jpeg`, `jpg`, `png`, `gif`, `webp` (max **5MB** per file).
 | `DELETE` | `/api/v1/auth/users/:userId/images/:imageId` | `SUPER_ADMIN`, `ADMIN` | Delete a user's gallery image |
 | `PATCH` | `/api/v1/auth/users/:userId/deactivate` | `SUPER_ADMIN`, `ADMIN` | Deactivate a user (`isActive: false`) |
 | `PATCH` | `/api/v1/auth/users/:userId/activate` | `SUPER_ADMIN`, `ADMIN` | Activate a user (`isActive: true`) |
+| `PATCH` | `/api/v1/auth/users/:userId/reset-password` | `SUPER_ADMIN`, `ADMIN` | Reset user password (`{ newPassword }`; `/password` alias also supported) |
 | `DELETE` | `/api/v1/auth/users/:userId` | `SUPER_ADMIN`, `ADMIN` | Permanently delete a user and their images |
 
 - **Path Params:** `userId` *(sequential ID like `uid_001` or MongoDB ObjectId)*, `imageId` *(image subdocument ObjectId for image caption/delete routes)*.
-- **Notes:** `PUT /api/v1/auth/users/:userId` accepts all profile keys from `PUT /api/v1/auth/profile` plus `email`. `ADMIN` users cannot modify `SUPER_ADMIN` profiles.
+- **Notes:** `PUT /api/v1/auth/users/:userId` accepts all profile keys from `PUT /api/v1/auth/profile` plus `email`. `ADMIN` users can update/reset passwords for `USER` accounts or themselves, and cannot modify or reset `SUPER_ADMIN` or peer `ADMIN` accounts. `SUPER_ADMIN` can update/reset passwords for `USER`, `ADMIN`, or themselves.
 
 ---
 

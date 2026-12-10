@@ -843,6 +843,34 @@ const updateUserDeveloperProfile = async (req, res, next) => {
   }
 };
 
+const changeOwnPassword = async (req, res, next) => {
+  try {
+    const user = await authService.changeOwnPassword(req.user._id, req.body);
+    return res.json({
+      message: "Password changed successfully",
+      user: formatBasicUser(user),
+    });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+const resetUserPassword = async (req, res, next) => {
+  try {
+    const user = await authService.resetUserPasswordByAdmin(
+      req.params.userId,
+      req.body,
+      req.user
+    );
+    return res.json({
+      message: "User password reset successfully",
+      user: formatBasicUser(user),
+    });
+  } catch (error) {
+    return next(error);
+  }
+};
+
 module.exports = {
   // Public
   login,
@@ -865,6 +893,7 @@ module.exports = {
   updateUserPeopleProfile,
   getUserDeveloperProfile,
   updateUserDeveloperProfile,
+  resetUserPassword,
   uploadUserProfilePicture,
   deleteUserProfilePicture,
   uploadUserImages,
@@ -881,6 +910,7 @@ module.exports = {
   // All authenticated
   getOwnProfile,
   updateOwnProfile,
+  changeOwnPassword,
   getOwnPeopleProfile,
   updateOwnPeopleProfile,
   getOwnDeveloperProfile,

@@ -22,6 +22,16 @@ const findById = (id) => {
     .populate("createdBy", "name email userId");
 };
 
+const findByIdWithPassword = (id) => {
+  if (
+    !(id instanceof mongoose.Types.ObjectId) &&
+    !(typeof id === "string" && mongoose.Types.ObjectId.isValid(id))
+  ) {
+    return Promise.resolve(null);
+  }
+  return User.findById(id);
+};
+
 const findByUserIdentifier = (identifier) => {
   if (isCustomUserId(identifier)) {
     return User.findOne({ userId: identifier.trim().toLowerCase() })
@@ -140,14 +150,26 @@ const deleteContactMessagesByRecipient = (recipientId) => {
   return ContactMessage.deleteMany({ recipient: recipientId });
 };
 
+const updateUserPassword = (userId, hashedPassword) => {
+  return User.findByIdAndUpdate(
+    userId,
+    { $set: { password: hashedPassword } },
+    { new: true }
+  )
+    .select("-password")
+    .populate("createdBy", "name email userId");
+};
+
 module.exports = {
   findByEmail,
   findById,
+  findByIdWithPassword,
   findByUserIdentifier,
   createUser,
   findAllUsers,
   updateUserRole,
   updateUserStatus,
+  updateUserPassword,
   deleteUser,
   updateUserProfile,
   addUserImages,

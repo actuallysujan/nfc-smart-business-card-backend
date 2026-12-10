@@ -497,6 +497,42 @@
             "description": "Dedicated edit profile endpoint for Developer View. Accepts either flat fields or the 7 section objects (`home`, `about`, `career`, `qualification`, `skills`, `projects`, `contact`, `theme`) without overwriting People View fields (`personalBio`, `whatIDoInLife`, `facebook`, `instagram`).\n\n**Auth:** Bearer Token"
           },
           "response": []
+        },
+        {
+          "name": "Change Own Password",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"currentPassword\": \"Password123!\",\n  \"newPassword\": \"NewPassword123!\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/profile/password",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "profile",
+                "password"
+              ]
+            },
+            "description": "Changes the authenticated user's own password after verifying `currentPassword`.\n\n**Auth:** Bearer Token (any authenticated user)\n\n**Body Keys (`application/json`):**\n- `currentPassword` (string, required)\n- `newPassword` (string, required, min 6 characters)"
+          },
+          "response": []
         }
       ]
     },
@@ -1262,6 +1298,43 @@
               ]
             },
             "description": "Reactivates a deactivated user account (`isActive: true`).\n\n**Auth:** Bearer Token (`SUPER_ADMIN` or `ADMIN`)\n\n**Path Params:**\n- `userId` — Target user's MongoDB ObjectId"
+          },
+          "response": []
+        },
+        {
+          "name": "Reset User Password",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"newPassword\": \"NewPassword123!\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/users/{{userId}}/reset-password",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "users",
+                "{{userId}}",
+                "reset-password"
+              ]
+            },
+            "description": "Resets a target user's password (`PATCH .../users/{{userId}}/password` alias also supported).\n- `SUPER_ADMIN` can reset passwords for `USER`, `ADMIN`, or themselves.\n- `ADMIN` can reset passwords for `USER` accounts or themselves (cannot reset `SUPER_ADMIN` or another `ADMIN`).\n\n**Auth:** Bearer Token (`SUPER_ADMIN` or `ADMIN`)\n\n**Path Params:**\n- `userId` — Target user's sequential ID (`uid_002`) or MongoDB ObjectId\n\n**Body Keys (`application/json`):**\n- `newPassword` (string, required, min 6 characters — `password` key also accepted)"
           },
           "response": []
         },

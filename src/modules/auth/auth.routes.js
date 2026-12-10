@@ -42,6 +42,8 @@ router.post("/users/:userId/resume", protect(["SUPER_ADMIN", "ADMIN"]), uploadRe
 router.put("/users/:userId/resume", protect(["SUPER_ADMIN", "ADMIN"]), uploadResume, authController.uploadUserResume);
 router.delete("/users/:userId/resume", protect(["SUPER_ADMIN", "ADMIN"]), authController.deleteUserResume);
 router.post("/users/:userId/projects/images", protect(["SUPER_ADMIN", "ADMIN"]), uploadGalleryImages, authController.uploadUserProjectImages);
+router.patch("/users/:userId/reset-password", protect(["SUPER_ADMIN", "ADMIN"]), authController.resetUserPassword);
+router.patch("/users/:userId/password", protect(["SUPER_ADMIN", "ADMIN"]), authController.resetUserPassword);
 router.patch("/users/:userId/deactivate", protect(["SUPER_ADMIN", "ADMIN"]), authController.deactivateUser);
 router.patch("/users/:userId/activate", protect(["SUPER_ADMIN", "ADMIN"]), authController.activateUser);
 router.delete("/users/:userId", protect(["SUPER_ADMIN", "ADMIN"]), authController.deleteUser);
@@ -54,6 +56,7 @@ router.get("/profile/people", protect(), authController.getOwnPeopleProfile);
 router.put("/profile/people", protect(), uploadOptionalProfilePicture, authController.updateOwnPeopleProfile);
 router.get("/profile/developer", protect(), authController.getOwnDeveloperProfile);
 router.put("/profile/developer", protect(), uploadOptionalProfilePicture, authController.updateOwnDeveloperProfile);
+router.patch("/profile/password", protect(), authController.changeOwnPassword);
 
 /* ================= PROFILE PICTURE & IMAGES ================= */
 router.post("/profile/picture", protect(), uploadProfilePicture, authController.uploadProfilePicture);

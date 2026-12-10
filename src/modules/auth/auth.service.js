@@ -1590,6 +1590,66 @@ const updateUserDeveloperProfileByAdmin = async (
   });
 };
 
+const changeOwnPassword = async (
+  userId,
+  { currentPassword, newPassword } = {}
+) => {
+  const fields = {};
+  if (typeof currentPassword !== "string" || !currentPassword) {
+    fields.currentPassword = "Current password is required.";
+  }
+  if (typeof newPassword !== "string" || !newPassword) {
+    fields.newPassword = "New password is required.";
+  } else if (newPassword.length < 6) {
+    fields.newPassword = "New password must be at least 6 characters.";
+  }
+
+  if (Object.keys(fields).length > 0) {
+    throwValidationErrors(fields, "Please fix the highlighted password fields.");
+  }
+
+  const user = await authRepo.findByIdWithPassword(userId);
+  if (!user) {
+    throw createServiceError("User not found.", 404, "USER_NOT_FOUND");
+  }
+
+  const isMatch = await bcrypt.compare(currentPassword, user.password);
+  if (!isMatch) {
+    throw createServiceError(
+      "Current password is incorrect.",
+      401,
+      "INVALID_CREDENTIALS",
+      { currentPassword: "Current password is incorrect." }
+    );
+  }
+
+  const hashed = await bcrypt.hash(newPassword, 10);
+  return authRepo.updateUserPassword(user._id, hashed);
+};
+
+const resetUserPasswordByAdmin = async (
+  targetUserId,
+  { newPassword, password } = {},
+  actorUser = null
+) => {
+  const targetUser = await ensureCanEditUser(targetUserId, actorUser);
+
+  const rawPassword = newPassword !== undefined ? newPassword : password;
+  const fields = {};
+  if (typeof rawPassword !== "string" || !rawPassword) {
+    fields.newPassword = "New password is required.";
+  } else if (rawPassword.length < 6) {
+    fields.newPassword = "New password must be at least 6 characters.";
+  }
+
+  if (Object.keys(fields).length > 0) {
+    throwValidationErrors(fields, "Please enter a valid new password.");
+  }
+
+  const hashed = await bcrypt.hash(rawPassword, 10);
+  return authRepo.updateUserPassword(targetUser._id, hashed);
+};
+
 module.exports = {
   login,
   registerSuperAdmin,
@@ -1603,6 +1663,8 @@ module.exports = {
   deactivateUser,
   activateUser,
   deleteUser,
+  changeOwnPassword,
+  resetUserPasswordByAdmin,
   updateOwnProfile,
   updatePeopleProfile,
   updateDeveloperProfile,
