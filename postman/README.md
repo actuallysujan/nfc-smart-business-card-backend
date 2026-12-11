@@ -96,15 +96,15 @@ All API routes are mounted under `/api/v1/auth` and `/api/v1/media` (plus `/uplo
 Supports either **`application/json`** or **`multipart/form-data`** (provide at least one field or file):
 - `name` *(string, optional)* — First/full name
 - `lastName` *(string, optional)* — Last name
+- `peopleTitle`, `peopleRole`, `peopleMobileNumber`, `peopleEmail`, `personalBio`, `whatIDoInLife`, `personalLocation` *(optional, People View basic contact, role, title & bio; or pass nested `people: { title, role, mobileNumber, email, ... }`)*
+- `developerTitle`, `developerRole`, `developerMobileNumber`, `developerEmail`, `currentPosition`, `mobileNumber` *(optional, Developer View basic contact, role & title; or pass nested `developer: { title, role, mobileNumber, email, ... }`)*
 - `bio` *(string, optional, max 1500 chars)* — 100–150 word About bio
 - `valueStatement` *(string, optional, max 300 chars)* — Hero one-sentence value statement
 - `location` *(string, optional, max 150 chars)* — Location
 - `availability` *(string, optional, max 120 chars)* — Job/freelance availability
 - `whatImGoodAt` *(string, optional, max 300 chars)* — Short specialty summary
 - `nowLine` *(string, optional, max 300 chars)* — What you're currently building/learning
-- `mobileNumber` *(string, optional)* — Phone number
 - `permanentAddress` *(string, optional)* — Address
-- `currentPosition` *(string, optional)* — Title line (e.g. `"Mobile Developer & UI Designer"`)
 - `profileImage` *(file, optional, `form-data` only)* — Profile picture (`jpeg`, `jpg`, `png`, `gif`, `webp`, max 5MB; `image` key also accepted)
 - `socialLinks` *(object, optional)* — `{ linkedin, github, behance, dribbble, website, whatsapp, calendly }`
 - `skills` *(object, optional)* — `{ development: string[], design: string[], tools: string[] }`

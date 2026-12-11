@@ -400,6 +400,14 @@ const formatPublicProfile = (user) => {
     personalBio: user.personalBio || "",
     whatIDoInLife: user.whatIDoInLife || "",
     personalLocation: user.personalLocation || "",
+    peopleTitle: user.peopleTitle || "",
+    peopleRole: user.peopleRole || "",
+    peopleMobileNumber: user.peopleMobileNumber || "",
+    peopleEmail: user.peopleEmail || "",
+    developerTitle: user.developerTitle || user.currentPosition || "",
+    developerRole: user.developerRole || "",
+    developerMobileNumber: user.developerMobileNumber || user.mobileNumber || "",
+    developerEmail: user.developerEmail || user.email || "",
     valueStatement: user.valueStatement || "",
     location: user.location || "",
     availability: user.availability || "",
@@ -624,12 +632,58 @@ const ensureCanEditUser = async (targetUserId, actorUser) => {
   return targetUser;
 };
 
+const validateOptionalViewEmail = (value, fieldKey, label, fields) => {
+  if (typeof value !== "string") {
+    fields[fieldKey] = `${label} must be text.`;
+    return undefined;
+  }
+  const trimmed = value.trim().toLowerCase();
+  if (!trimmed) return "";
+  if (trimmed.length > 150 || !EMAIL_PATTERN.test(trimmed)) {
+    fields[fieldKey] = `Please enter a valid ${label.toLowerCase()}.`;
+    return undefined;
+  }
+  return trimmed;
+};
+
+const mergeProfileViewInputs = (rawData = {}) => {
+  const hasPeopleObj = rawData.people !== undefined;
+  const hasDevObj = rawData.developer !== undefined;
+  if (!hasPeopleObj && !hasDevObj) return rawData;
+
+  const peoplePayload = hasPeopleObj
+    ? buildPeopleUpdatePayload(parseSectionObject(rawData.people))
+    : {};
+  const devPayload = hasDevObj
+    ? buildDeveloperUpdatePayload(parseSectionObject(rawData.developer))
+    : {};
+
+  const { people: _ignoredPeople, developer: _ignoredDeveloper, ...rest } = rawData;
+
+  const hasSocialMerge = Boolean(peoplePayload.socialLinks || devPayload.socialLinks);
+  const mergedSocialLinks = hasSocialMerge
+    ? {
+        ...(peoplePayload.socialLinks || {}),
+        ...(devPayload.socialLinks || {}),
+        ...parseSectionObject(rawData.socialLinks),
+      }
+    : rawData.socialLinks;
+
+  return {
+    ...peoplePayload,
+    ...devPayload,
+    ...rest,
+    ...(mergedSocialLinks !== undefined ? { socialLinks: mergedSocialLinks } : {}),
+  };
+};
+
 const updateOwnProfile = async (
   userId,
-  data = {},
+  rawData = {},
   file = null,
   { allowEmail = false } = {}
 ) => {
+  const data = mergeProfileViewInputs(rawData);
   const {
     name,
     lastName,
@@ -638,6 +692,19 @@ const updateOwnProfile = async (
     personalBio,
     whatIDoInLife,
     personalLocation,
+    peopleTitle,
+    peopleRole,
+    peopleMobileNumber,
+    personalMobileNumber,
+    peoplePhone,
+    personalPhone,
+    peopleEmail,
+    personalEmail,
+    developerTitle,
+    developerRole,
+    developerMobileNumber,
+    developerPhone,
+    developerEmail,
     defaultView,
     currentRoleExperienceYears,
     totalExperienceYears,
@@ -664,6 +731,11 @@ const updateOwnProfile = async (
 
   const fields = {};
   const updateData = {};
+
+  const resolvedPeopleMobile =
+    peopleMobileNumber ?? personalMobileNumber ?? peoplePhone ?? personalPhone;
+  const resolvedPeopleEmail = peopleEmail ?? personalEmail;
+  const resolvedDevMobile = developerMobileNumber ?? developerPhone;
 
   if (name !== undefined) {
     const cleanName = sanitizeText(name, { maxLength: 100 });
@@ -693,6 +765,50 @@ const updateOwnProfile = async (
   }
   if (personalLocation !== undefined) {
     updateData.personalLocation = sanitizeText(personalLocation, { maxLength: 150 });
+  }
+  if (peopleTitle !== undefined) {
+    updateData.peopleTitle = sanitizeText(peopleTitle, { maxLength: 150 });
+  }
+  if (peopleRole !== undefined) {
+    updateData.peopleRole = sanitizeText(peopleRole, { maxLength: 150 });
+  }
+  if (resolvedPeopleMobile !== undefined) {
+    updateData.peopleMobileNumber = sanitizeText(resolvedPeopleMobile, {
+      maxLength: 30,
+    });
+  }
+  if (resolvedPeopleEmail !== undefined) {
+    const cleanPeopleEmail = validateOptionalViewEmail(
+      resolvedPeopleEmail,
+      "peopleEmail",
+      "People View email address",
+      fields
+    );
+    if (cleanPeopleEmail !== undefined) {
+      updateData.peopleEmail = cleanPeopleEmail;
+    }
+  }
+  if (developerTitle !== undefined) {
+    updateData.developerTitle = sanitizeText(developerTitle, { maxLength: 150 });
+  }
+  if (developerRole !== undefined) {
+    updateData.developerRole = sanitizeText(developerRole, { maxLength: 150 });
+  }
+  if (resolvedDevMobile !== undefined) {
+    updateData.developerMobileNumber = sanitizeText(resolvedDevMobile, {
+      maxLength: 30,
+    });
+  }
+  if (developerEmail !== undefined) {
+    const cleanDevEmail = validateOptionalViewEmail(
+      developerEmail,
+      "developerEmail",
+      "Developer View email address",
+      fields
+    );
+    if (cleanDevEmail !== undefined) {
+      updateData.developerEmail = cleanDevEmail;
+    }
   }
   if (defaultView !== undefined) {
     if (defaultView !== "people" && defaultView !== "developer") {
@@ -738,13 +854,21 @@ const updateOwnProfile = async (
     updateData.lastName = sanitizeText(lastName, { maxLength: 100 });
   }
   if (mobileNumber !== undefined) {
-    updateData.mobileNumber = sanitizeText(mobileNumber, { maxLength: 30 });
+    const cleanMobile = sanitizeText(mobileNumber, { maxLength: 30 });
+    updateData.mobileNumber = cleanMobile;
+    if (resolvedDevMobile === undefined) {
+      updateData.developerMobileNumber = cleanMobile;
+    }
   }
   if (permanentAddress !== undefined) {
     updateData.permanentAddress = sanitizeText(permanentAddress, { maxLength: 300 });
   }
   if (currentPosition !== undefined) {
-    updateData.currentPosition = sanitizeText(currentPosition, { maxLength: 150 });
+    const cleanPosition = sanitizeText(currentPosition, { maxLength: 150 });
+    updateData.currentPosition = cleanPosition;
+    if (developerTitle === undefined) {
+      updateData.developerTitle = cleanPosition;
+    }
   }
 
   if (allowEmail && email !== undefined) {
@@ -1366,28 +1490,6 @@ const DEVELOPER_SOCIAL_KEYS = [
   "calendly",
 ];
 
-const buildPeopleUpdatePayload = (data = {}) => {
-  const payload = {};
-  if (data.name !== undefined) payload.name = data.name;
-  if (data.lastName !== undefined) payload.lastName = data.lastName;
-  if (data.whatIDoInLife !== undefined || data.whatIDo !== undefined) {
-    payload.whatIDoInLife = data.whatIDoInLife ?? data.whatIDo;
-  }
-  if (data.personalBio !== undefined || data.about !== undefined) {
-    payload.personalBio = data.personalBio ?? data.about;
-  }
-  if (data.personalLocation !== undefined || data.location !== undefined) {
-    payload.personalLocation = data.personalLocation ?? data.location;
-  }
-  if (data.defaultView !== undefined) payload.defaultView = data.defaultView;
-
-  const rawSocial = data.socialAccounts ?? data.socialLinks;
-  const filteredSocial = pickAllowedSocialKeys(rawSocial, PEOPLE_SOCIAL_KEYS);
-  if (filteredSocial) payload.socialLinks = filteredSocial;
-
-  return payload;
-};
-
 const parseSectionObject = (val) => {
   if (val && typeof val === "object" && !Array.isArray(val)) return val;
   if (typeof val === "string") {
@@ -1403,7 +1505,59 @@ const parseSectionObject = (val) => {
   return {};
 };
 
-const buildDeveloperUpdatePayload = (data = {}) => {
+const buildPeopleUpdatePayload = (data = {}) => {
+  const contact = parseSectionObject(data.contact);
+  const payload = {};
+  if (data.name !== undefined) payload.name = data.name;
+  if (data.lastName !== undefined) payload.lastName = data.lastName;
+  if (data.peopleTitle !== undefined || data.title !== undefined) {
+    payload.peopleTitle = data.peopleTitle ?? data.title;
+  }
+  if (data.peopleRole !== undefined || data.role !== undefined) {
+    payload.peopleRole = data.peopleRole ?? data.role;
+  }
+  const resolvedMobile =
+    data.peopleMobileNumber ??
+    data.personalMobileNumber ??
+    data.peoplePhone ??
+    data.personalPhone ??
+    data.mobileNumber ??
+    contact.mobileNumber;
+  if (resolvedMobile !== undefined) {
+    payload.peopleMobileNumber = resolvedMobile;
+  }
+  const resolvedEmail =
+    data.peopleEmail ??
+    data.personalEmail ??
+    data.email ??
+    contact.email;
+  if (resolvedEmail !== undefined) {
+    payload.peopleEmail = resolvedEmail;
+  }
+  if (data.whatIDoInLife !== undefined || data.whatIDo !== undefined) {
+    payload.whatIDoInLife = data.whatIDoInLife ?? data.whatIDo;
+  }
+  if (data.personalBio !== undefined || data.about !== undefined) {
+    payload.personalBio = data.personalBio ?? data.about;
+  }
+  if (
+    data.personalLocation !== undefined ||
+    data.location !== undefined ||
+    contact.location !== undefined
+  ) {
+    payload.personalLocation =
+      data.personalLocation ?? data.location ?? contact.location;
+  }
+  if (data.defaultView !== undefined) payload.defaultView = data.defaultView;
+
+  const rawSocial = data.socialAccounts ?? data.socialLinks;
+  const filteredSocial = pickAllowedSocialKeys(rawSocial, PEOPLE_SOCIAL_KEYS);
+  if (filteredSocial) payload.socialLinks = filteredSocial;
+
+  return payload;
+};
+
+const buildDeveloperUpdatePayload = (data = {}, options = {}) => {
   const home = parseSectionObject(data.home);
   const about = parseSectionObject(data.about);
   const career = parseSectionObject(data.career);
@@ -1419,13 +1573,20 @@ const buildDeveloperUpdatePayload = (data = {}) => {
   if (data.lastName !== undefined || home.lastName !== undefined) {
     payload.lastName = data.lastName ?? home.lastName;
   }
-  if (
-    data.currentPosition !== undefined ||
-    home.title !== undefined ||
-    home.currentPosition !== undefined
-  ) {
-    payload.currentPosition =
-      data.currentPosition ?? home.title ?? home.currentPosition;
+  const resolvedDevTitle =
+    data.developerTitle ??
+    data.title ??
+    data.currentPosition ??
+    home.developerTitle ??
+    home.title ??
+    home.currentPosition;
+  if (resolvedDevTitle !== undefined) {
+    payload.developerTitle = resolvedDevTitle;
+    payload.currentPosition = resolvedDevTitle;
+  }
+  const resolvedDevRole = data.developerRole ?? data.role ?? home.role;
+  if (resolvedDevRole !== undefined) {
+    payload.developerRole = resolvedDevRole;
   }
   if (data.valueStatement !== undefined || home.valueStatement !== undefined) {
     payload.valueStatement = data.valueStatement ?? home.valueStatement;
@@ -1505,8 +1666,23 @@ const buildDeveloperUpdatePayload = (data = {}) => {
   if (data.projects !== undefined) payload.projects = data.projects;
 
   // Contact tab fields
-  if (data.mobileNumber !== undefined || contact.mobileNumber !== undefined) {
-    payload.mobileNumber = data.mobileNumber ?? contact.mobileNumber;
+  const resolvedDevMobile =
+    data.developerMobileNumber ??
+    data.developerPhone ??
+    data.mobileNumber ??
+    contact.mobileNumber ??
+    home.mobileNumber;
+  if (resolvedDevMobile !== undefined) {
+    payload.developerMobileNumber = resolvedDevMobile;
+    payload.mobileNumber = resolvedDevMobile;
+  }
+  const resolvedDevEmail =
+    data.developerEmail ??
+    contact.email ??
+    home.email ??
+    (!options.allowEmail ? data.email : undefined);
+  if (resolvedDevEmail !== undefined) {
+    payload.developerEmail = resolvedDevEmail;
   }
   if (data.permanentAddress !== undefined) {
     payload.permanentAddress = data.permanentAddress;
@@ -1542,7 +1718,7 @@ const updateDeveloperProfile = async (
   file = null,
   options = {}
 ) => {
-  const payload = buildDeveloperUpdatePayload(data);
+  const payload = buildDeveloperUpdatePayload(data, options);
   if (options.allowEmail && data.email !== undefined) {
     payload.email = data.email;
   }

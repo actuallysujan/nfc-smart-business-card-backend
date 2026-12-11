@@ -140,6 +140,11 @@ const buildPeopleGallery = (mediaItems = []) => {
 const buildPeopleView = (user) => {
   const links = user.socialLinks || {};
   const gallery = buildPeopleGallery(formatMediaItems(user.images));
+  const contact = {
+    email: user.peopleEmail || "",
+    mobileNumber: user.peopleMobileNumber || "",
+    location: user.personalLocation || "",
+  };
 
   return {
     view: "people",
@@ -148,6 +153,11 @@ const buildPeopleView = (user) => {
     fullName: user.name,
     lastName: user.lastName || "",
     profileImage: user.profileImage || "",
+    title: user.peopleTitle || "",
+    role: user.peopleRole || "",
+    email: contact.email,
+    mobileNumber: contact.mobileNumber,
+    contact,
     whatIDo: user.whatIDoInLife || "",
     about: user.personalBio || "",
     location: user.personalLocation || "",
@@ -203,9 +213,15 @@ const buildDeveloperView = (user) => {
     filename: user.resumeFilename || "",
     downloadUrl: user.resumeUrl ? `${user.resumeUrl}?download=1` : "",
   };
+  const devTitle = user.developerTitle || user.currentPosition || "";
+  const devRole = user.developerRole || "";
+  const devMobile = user.developerMobileNumber || user.mobileNumber || "";
+  const devEmail = user.developerEmail || user.email || "";
+
   const contact = {
-    email: user.email,
-    mobileNumber: user.mobileNumber || "",
+    email: devEmail,
+    mobileNumber: devMobile,
+    location: user.location || user.permanentAddress || "",
     github: links.github || "",
     linkedin: links.linkedin || "",
     naukri: links.naukri || "",
@@ -231,7 +247,11 @@ const buildDeveloperView = (user) => {
     fullName: user.name,
     lastName: user.lastName || "",
     profileImage: user.profileImage || "",
-    currentPosition: user.currentPosition || "",
+    title: devTitle,
+    role: devRole,
+    currentPosition: devTitle,
+    email: devEmail,
+    mobileNumber: devMobile,
     valueStatement: user.valueStatement || "",
     bio: user.bio || "",
     whatImGoodAt: user.whatImGoodAt || "",
@@ -260,7 +280,11 @@ const buildDeveloperView = (user) => {
         fullName: user.name,
         lastName: user.lastName || "",
         profileImage: user.profileImage || "",
-        title: user.currentPosition || "",
+        title: devTitle,
+        role: devRole,
+        currentPosition: devTitle,
+        email: devEmail,
+        mobileNumber: devMobile,
         valueStatement: user.valueStatement || "",
         currentRoleExperienceYears,
         totalExperienceYears,
